@@ -73,10 +73,13 @@ export function createProgram(): Command {
     });
   evals
     .command("grade")
-    .description("Grade one eval transcript by hand, for judge calibration")
-    .argument("<result>", "a packages/evals/runs/<run>/<scenario>.json file")
+    .description("Grade eval transcripts by hand, for judge calibration")
+    .argument(
+      "[result]",
+      "a packages/evals/runs/<run>/<scenario>.json file (default: every one you haven't graded yet)",
+    )
     .requiredOption("--grader <name>", "who is grading")
-    .action(async (file: string, o: { grader: string }) => {
+    .action(async (file: string | undefined, o: { grader: string }) => {
       await evalGrade(file, o);
     });
   evals

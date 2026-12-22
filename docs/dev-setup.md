@@ -111,7 +111,7 @@ pnpm codecoach chat -p <project> --model sonnet                       # lighter 
 
 In the chat, `/hint` asks for a hint, `/tell-me` asks to be told (the coach still asks for one guess first), `/state` shows the debugging state, and `/cost` shows tokens used and how much of the subscription's usage window is left. The guardrail level comes from the project's `.codecoach/config.json` (default L0); `--level` overrides it for testing.
 
-Evals run on the subscription too: `pnpm codecoach eval --smoke` first (2 scenarios), then `pnpm codecoach eval`. Each scenario uses a few dozen model turns of your limits. If the limit is reached, the run stops cleanly and prints a `--resume <run dir>` command to finish it later.
+Evals run on the subscription too: `pnpm codecoach eval run --smoke` first (2 scenarios), then `pnpm codecoach eval run`. Each scenario uses a few dozen model turns of your limits. If the limit is reached, the run stops cleanly and prints a `--resume <run dir>` command to finish it later.
 
 Without any account, `pnpm codecoach analyze <project>` shows what CodeCoach detects about a project and which JDK it would use, and `pnpm test` runs every unit test against scripted model responses.
 

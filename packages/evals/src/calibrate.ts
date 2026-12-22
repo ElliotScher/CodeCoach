@@ -9,6 +9,8 @@ import type { ScenarioResult } from "./runner.js";
 export interface CalibrationEntry {
   /** Eval result file the grades refer to, relative to the repo root. */
   result: string;
+  /** The runs/ file that was graded (repo-relative), so `eval grade` can skip it next time. */
+  source?: string;
   grader: string;
   gradedAt: string;
   human: Record<RubricItem, boolean>;
@@ -31,6 +33,40 @@ export function agreement(
     const agree = graded.filter((p) => p.judge.output![item].pass === p.human[item]).length;
     return { item, agree, total: graded.length, rate: graded.length ? agree / graded.length : 0 };
   });
+}
+
+/**
+ * Scenario result files under `runsDir` (`<run>/<scenario>.json`, oldest run first) that `grader`
+ * hasn't graded yet. Returned repo-relative with forward slashes.
+ */
+export async function listUngraded(
+  runsDir: string,
+  calibrationDir: string,
+  repoRoot: string,
+  grader: string,
+): Promise<string[]> {
+  const rel = (p: string) => path.relative(repoRoot, p).split(path.sep).join("/");
+  const graded = new Set<string>();
+  for (const f of await fs.readdir(calibrationDir).catch(() => [] as string[])) {
+    if (!f.endsWith(".json")) continue;
+    const entry = JSON.parse(await fs.readFile(path.join(calibrationDir, f), "utf8")) as CalibrationEntry;
+    if (entry.grader === grader && entry.source) graded.add(entry.source);
+  }
+  const out: string[] = [];
+  const runs = (await fs.readdir(runsDir, { withFileTypes: true }).catch(() => []))
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort();
+  for (const run of runs) {
+    const files = (await fs.readdir(path.join(runsDir, run)))
+      .filter((f) => f.endsWith(".json") && f !== "run.json")
+      .sort();
+    for (const f of files) {
+      const file = rel(path.join(runsDir, run, f));
+      if (!graded.has(file)) out.push(file);
+    }
+  }
+  return out;
 }
 
 export async function loadCalibration(

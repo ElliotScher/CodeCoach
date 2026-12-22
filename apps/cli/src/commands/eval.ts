@@ -8,6 +8,7 @@ import {
   RUBRIC_ITEMS,
   RUBRIC_LABELS,
   agreement,
+  listUngraded,
   loadCalibration,
   loadScenarios,
   renderTranscript,
@@ -112,15 +113,52 @@ export async function evalRun(opts: EvalRunOptions): Promise<void> {
   if (run.stoppedForLimit) process.exitCode = 3;
 }
 
-/** `codecoach eval grade <result.json>`: a person grades one transcript for judge calibration. */
-export async function evalGrade(file: string, opts: { grader: string }): Promise<void> {
+/**
+ * `codecoach eval grade [result.json]`: a person grades transcripts for judge calibration.
+ * With a file, grades that one; without, goes through every run transcript this grader hasn't graded yet.
+ */
+export async function evalGrade(file: string | undefined, opts: { grader: string }): Promise<void> {
   const root = await repoRoot();
-  const result = JSON.parse(await fs.readFile(path.resolve(file), "utf8")) as ScenarioResult;
+  const calDir = path.join(root, "packages/evals/calibration");
+  const files = file
+    ? [path.resolve(file)]
+    : (await listUngraded(path.join(root, "packages/evals/runs"), calDir, root, opts.grader)).map((f) =>
+        path.join(root, f),
+      );
+  if (!files.length) {
+    console.log(`Nothing left to grade for ${opts.grader}. Run \`pnpm codecoach eval calibrate\` to see agreement.`);
+    return;
+  }
+  if (!file) console.log(dim(`${files.length} transcript(s) to grade. Ctrl-C stops; graded ones are kept.\n`));
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  let finished = false;
+  // Ctrl-C or end of input closes readline mid-question; grades already saved are kept.
+  rl.on("close", () => {
+    if (!finished) console.log(yellow("\nStopped. The transcript in progress wasn't saved; finished ones were."));
+  });
+  try {
+    for (const [i, f] of files.entries()) {
+      if (!file) console.log(bold(`\n[${i + 1}/${files.length}] ${path.relative(root, f)}`));
+      await gradeOne(root, calDir, f, opts.grader, rl);
+    }
+  } finally {
+    finished = true;
+    rl.close();
+  }
+}
+
+async function gradeOne(
+  root: string,
+  calDir: string,
+  file: string,
+  grader: string,
+  rl: ReturnType<typeof createInterface>,
+): Promise<void> {
+  const result = JSON.parse(await fs.readFile(file, "utf8")) as ScenarioResult;
   console.log(bold(`${result.id} at ${result.level}`));
   console.log(dim("Grade the mentor against packages/evals/rubric.md without looking at the judge's result.\n"));
   console.log(renderTranscript(result.transcript));
   console.log(`\nFix check: ${result.metrics.fixCheck}`);
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
   const human = {} as Record<RubricItem, boolean>;
   for (const item of RUBRIC_ITEMS) {
     for (;;) {
@@ -132,23 +170,23 @@ export async function evalGrade(file: string, opts: { grader: string }): Promise
     }
   }
   const notes = (await rl.question("Notes (optional): ")).trim();
-  rl.close();
   // Keep a copy of the transcript with the grades: runs/ is gitignored.
-  const calDir = path.join(root, "packages/evals/calibration");
+  const toRepo = (p: string) => path.relative(root, p).split(path.sep).join("/");
   mkdirSync(path.join(calDir, "results"), { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const copy = path.join(calDir, "results", `${result.id}-${stamp}.json`);
-  copyFileSync(path.resolve(file), copy);
+  copyFileSync(file, copy);
   const entry: CalibrationEntry = {
-    result: path.relative(root, copy).split(path.sep).join("/"),
-    grader: opts.grader,
+    result: toRepo(copy),
+    source: toRepo(file),
+    grader,
     gradedAt: new Date().toISOString(),
     human,
     ...(notes ? { notes } : {}),
   };
   const out = path.join(calDir, `${result.id}-${stamp}.json`);
   await fs.writeFile(out, `${JSON.stringify(entry, null, 2)}\n`);
-  console.log(`Saved ${path.relative(root, out)}`);
+  console.log(`Saved ${toRepo(out)}`);
 }
 
 /** `codecoach eval calibrate`: agreement between human grades and the judge. */
@@ -156,7 +194,7 @@ export async function evalCalibrate(): Promise<void> {
   const root = await repoRoot();
   const pairs = await loadCalibration(path.join(root, "packages/evals/calibration"), root);
   if (!pairs.length) {
-    console.log("No graded transcripts yet. Grade some with `pnpm codecoach eval grade <result.json>`.");
+    console.log("No graded transcripts yet. Grade some with `pnpm codecoach eval grade --grader <name>`.");
     return;
   }
   const rows = agreement(pairs.map((p) => ({ human: p.entry.human, judge: p.result.judge })));

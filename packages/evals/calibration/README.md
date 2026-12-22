@@ -3,10 +3,11 @@
 The LLM judge only counts if it agrees with people. Each file here is one person's grades for one eval transcript, made with:
 
 ```sh
-pnpm codecoach eval grade packages/evals/runs/<run>/<scenario>.json
+pnpm codecoach eval grade --grader <name>                                          # every transcript you haven't graded yet
+pnpm codecoach eval grade packages/evals/runs/<run>/<scenario>.json --grader <name>  # just one
 ```
 
-That shows the transcript and asks pass/fail for each rubric item (`packages/evals/rubric.md`). Grade without looking at the judge's result. Then:
+Each transcript is shown in turn, with a pass/fail question for each rubric item (`packages/evals/rubric.md`). Grade without looking at the judge's result. Then:
 
 ```sh
 pnpm codecoach eval calibrate

@@ -197,7 +197,7 @@ describe → hypothesize → design experiment → observe (tools/logs) → refi
 **The repo itself contains no Nix files.**
 
 1. **This machine (NixOS):** `~/Documents/NixHub/dev/FRC/CodeCoach/flake.nix`, done in stage 0a.
-   - **Conventions:** follows `dev/Personal/Claude_Code_History_Viewer/flake.nix` and `dev/FRC/FRC_190/Robot_Code/flake.nix`: `nixos-unstable`, `forEachSystem`, `allowUnfree`, `../../lib/shell-banner.nix`. `lib/dev-flake-aliases.nix` provides the `CodeCoach` alias automatically.
+   - **Conventions:** follows `dev/FRC/FRC-190/Robot-Code/flake.nix`: `nixos-unstable`, `forEachSystem`, `allowUnfree`, `../../lib/shell-banner.nix`. `lib/dev-flake-aliases.nix` provides the `CodeCoach` alias automatically.
    - **Shell:** `nodejs_22`, `pnpm` (12.9.0), `jdk17` + `jdk25` side by side, `python3`, and nixpkgs `electron`.
    - **Environment:** `JAVA_HOME_17`, `JAVA_HOME_25`, `JAVA_HOME` (defaulting to 17), `GRADLE_OPTS` (rich console), `ELECTRON_SKIP_BINARY_DOWNLOAD`, `ELECTRON_OVERRIDE_DIST_PATH`, and `CODECOACH_VSCODE_EXECUTABLE` (the system VS Code).
    - **shellHook:** prints the banner, auto-runs `pnpm install` when the lockfile is newer, and lists the common commands.

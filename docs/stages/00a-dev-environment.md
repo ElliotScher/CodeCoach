@@ -29,7 +29,7 @@ Any contributor on Linux, macOS or Windows can go from a fresh machine to a work
 ### 4.1 NixHub flake (done)
 The flake is in place. For the record, here is what it provides and why:
 - **Packages:** `nodejs_22` and `pnpm` (nixpkgs ships 12.9.0, which is why the project pins that exact version), `jdk17` + `jdk25`, and `python3`.
-- **JDKs:** both are in one shell, unlike FRC 190's Robot_Code flake, which has one shell per controller. CodeCoach builds roboRIO *and* SystemCore fixtures in the same session.
+- **JDKs:** both are in one shell, unlike FRC 190's Robot-Code flake, which has one shell per controller. CodeCoach builds roboRIO *and* SystemCore fixtures in the same session.
 - **Environment:**
   - `JAVA_HOME_17` and `JAVA_HOME_25`: names chosen to match `actions/setup-java`'s `JAVA_HOME_<N>_X64`, so one resolver handles both;
   - `JAVA_HOME`: defaults to 17;

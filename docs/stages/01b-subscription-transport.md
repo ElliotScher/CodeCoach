@@ -86,7 +86,7 @@ Record, with links and a "checked on" date:
 - **What still reaches the model besides the pedagogy prompt:** Claude Code adds an account-identity block (the signed-in email) and an environment block (working directory, platform, date). That's acceptable for the owner's development use; it's one more reason this transport is never offered to students.
 - **Tools run in-process:** CodeCoach serves its tools to Claude Code from a local MCP server (Streamable HTTP on 127.0.0.1 with a bearer token) inside the coaching process. Tool calls therefore share the workspace sandbox, the coaching state machine and the checker's "lines the coach has read" set.
 - **Interrupts:** a `control_request` with `subtype: "interrupt"` ends the turn (`error_during_execution`, `terminal_reason: "aborted_streaming"`), and the next turn works in the same process. The runtime agent uses this to stop a reply the checker blocks, then sends the rephrase turn.
-- **Usage limits:** each turn emits a `rate_limit_event` with five-hour and seven-day utilization. The CLI shows it in `/cost` and warns when it's no longer "allowed"; the eval runner stops at "rejected" without keeping the cut-short scenario, and `codecoach eval --resume <run dir>` finishes the run later.
+- **Usage limits:** each turn emits a `rate_limit_event` with five-hour and seven-day utilization. The CLI shows it in `/cost` and warns when it's no longer "allowed"; the eval runner stops at "rejected" without keeping the cut-short scenario, and `codecoach eval run --resume <run dir>` finishes the run later.
 - **Live check (2026-10-17):** a two-turn session on the default-command fixture, on Sonnet through the owner's Pro subscription. The coach recorded the phase and the student's hypothesis, mapped the robot structure, read `RobotContainer.java` through CodeCoach's tools, designed an experiment and pointed at the "hold A" clue without giving the fix. No checker violations.
 
 ## 5. Task breakdown
@@ -101,14 +101,14 @@ Record, with links and a "checked on" date:
 - [x] M: process supervision lives in `ClaudeCodeRuntime` for now (spawn, init check, interrupt, clean shutdown); a shared `runtime.ts` is extracted when stage 6 adds a second runtime
 
 **PR 4: Claude Code transport**
-- [ ] S: terms entry in `docs/policy/subscriptions.md`
+- [x] S: terms entry in `docs/policy/subscriptions.md` (checked 2026-12-21: allowed for the owner's own development use only)
 - [x] L: `claude-code.ts`: spawn, sign-in check, no-API-key environment, system prompt replaced (init-event check instead of a canary), MCP-only tools, event mapping; rephrase turns in core's `RuntimeAgent`
 - [x] S: recorded stream-json fixtures for tests (real recordings from Claude Code 2.1.301), plus a fake `claude` that replays them
 
 **PR 5: CLI and evals on the subscription**
 - [x] M: `--provider claude-code` as the CLI default; `/cost` shows usage instead of dollars; doctor reports Claude Code's sign-in
 - [x] M: evals runner on the transport, with judge JSON validation (`--json-schema` + Zod, one retry), a clean stop at the usage limit, `--resume`, and transport tagging
-- [ ] S: smoke run, then the full baseline → `docs/measurements/evals-v1.md`
+- [x] S: smoke run, then the full baseline → `docs/measurements/evals-v1.md` (recorded 2026-12-21)
 - [ ] M: judge calibration set (10 hand-graded transcripts), as in stage 1
 
 ## 6. Testing and verification

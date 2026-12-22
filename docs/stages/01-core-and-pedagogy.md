@@ -277,7 +277,7 @@ Recorded while building; these supersede the design above where they differ.
 - [x] L: runner, simulated student, judge, report
 - [x] L: author 8 scenarios (§PLAN Evals list minus the log-based ones, which arrive in stage 4, and minus C++ `override`, which needs the C++ fixture from stage 5)
 - [ ] M: judge calibration set (10 hand-graded transcripts). Tooling done (`codecoach eval grade`, `codecoach eval calibrate`). **Moved to 1b**: graded from runs on the subscription transport
-- [ ] S: baseline run → `docs/measurements/evals-v1.md`. **Moved to 1b**: recorded through the Claude Code subscription transport, not the API
+- [x] S: baseline run → `docs/measurements/evals-v1.md`. **Moved to 1b**: recorded 2026-12-21 through the Claude Code subscription transport, not the API
 
 ## 6. Testing and verification
 - **Unit tests,** with no network: agent loop with a mock provider (tool errors, parallel results in one message, max rounds, abort); checker cases; state transitions; sandbox escapes; analyzer per fixture; JDK resolver matrix; build-log parsers; prompt-prefix stability.

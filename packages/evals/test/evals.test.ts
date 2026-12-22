@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ import { ApiSpendingDisabledError } from "@codecoach/providers";
 import {
   agreement,
   fixCheckPasses,
+  listUngraded,
   loadScenarios,
   renderReport,
   renderTranscript,
@@ -233,5 +234,32 @@ describe("judge helpers", () => {
     const a = agreement([{ human, judge: passAll }]);
     expect(a.find((x) => x.item === "a")).toEqual({ item: "a", agree: 1, total: 1, rate: 1 });
     expect(a.find((x) => x.item === "b")).toEqual({ item: "b", agree: 0, total: 1, rate: 0 });
+  });
+});
+
+describe("calibration", () => {
+  test("listUngraded skips run.json and transcripts this grader already graded", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "cal-"));
+    const runs = path.join(root, "packages/evals/runs");
+    const cal = path.join(root, "packages/evals/calibration");
+    for (const [run, files] of [
+      ["2026-01-02T00-00-00-000Z", ["b.json", "run.json", "summary.md"]],
+      ["2026-01-01T00-00-00-000Z", ["a.json"]],
+    ] as const) {
+      mkdirSync(path.join(runs, run), { recursive: true });
+      for (const f of files) writeFileSync(path.join(runs, run, f), "{}");
+    }
+    mkdirSync(path.join(cal, "results"), { recursive: true });
+    writeFileSync(path.join(cal, "README.md"), "");
+    const entry = (grader: string, source: string) =>
+      JSON.stringify({ result: "x", source, grader, gradedAt: "", human: {} });
+    writeFileSync(path.join(cal, "a-1.json"), entry("ana", "packages/evals/runs/2026-01-01T00-00-00-000Z/a.json"));
+    writeFileSync(path.join(cal, "b-1.json"), entry("ben", "packages/evals/runs/2026-01-02T00-00-00-000Z/b.json"));
+
+    expect(await listUngraded(runs, cal, root, "ana")).toEqual(["packages/evals/runs/2026-01-02T00-00-00-000Z/b.json"]);
+    expect(await listUngraded(runs, cal, root, "cam")).toEqual([
+      "packages/evals/runs/2026-01-01T00-00-00-000Z/a.json",
+      "packages/evals/runs/2026-01-02T00-00-00-000Z/b.json",
+    ]);
   });
 });

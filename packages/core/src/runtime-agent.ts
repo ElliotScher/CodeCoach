@@ -1,6 +1,6 @@
 import type { AgentEvent, TurnInput } from "./agent.js";
 import type { GuardHooks, StreamGuard, Violation } from "./guard.js";
-import { PASSTHROUGH_GUARD } from "./guard.js";
+import { PASSTHROUGH_GUARD, retryNote } from "./guard.js";
 import type { ConversationRuntime, UsageLimitInfo } from "./runtime.js";
 import type { Session } from "./session-store.js";
 import type { ToolContext, ToolRegistry } from "./tools/registry.js";
@@ -30,6 +30,8 @@ export interface RuntimeAgentOptions {
 interface Reply {
   status: "ok" | "violation" | "error" | "aborted" | "limit";
   text: string;
+  /** What the student saw (on a violation: the prose released before it). */
+  shown: string;
   violations: Violation[];
   message?: string;
 }
@@ -107,8 +109,10 @@ export class RuntimeAgent {
       violations.push(...reply.violations);
       await this.opts.session?.append({ type: "event", name: "guard_violation", data: reply.violations });
       yield { type: "notice", kind: "rewording", message: "Let me put that as a hint instead…" };
-      const note = `(Message from CodeCoach, not the student. The student did not see your last reply.)\n${this.guard.correctiveNote(reply.violations)}`;
+      const before = reply.shown;
+      const note = retryNote(before, this.guard.correctiveNote(reply.violations));
       reply = yield* this.reply(note, signal, onUsage, false);
+      if (reply.status === "ok") reply = { ...reply, text: before + reply.text };
       if (reply.status === "violation") {
         violations.push(...reply.violations);
         // Twice blocked: the runtime has no cheap side channel, so use the fallback.
@@ -182,13 +186,14 @@ export class RuntimeAgent {
           if (ev.info.status === "rejected") stopMessage = limitMessage(ev.info);
         } else {
           onUsage(ev.usage);
-          if (signal.aborted) return { status: "aborted", text: draft, violations: [] };
-          if (failed) return { status: "violation", text: draft, violations: failed };
-          if (stopMessage) return { status: "limit", text: draft, violations: [], message: stopMessage };
+          if (signal.aborted) return { status: "aborted", text: draft, shown, violations: [] };
+          if (failed) return { status: "violation", text: draft, shown, violations: failed };
+          if (stopMessage) return { status: "limit", text: draft, shown, violations: [], message: stopMessage };
           if (ev.stop === "error" || ev.stop === "refusal" || ev.stop === "interrupted") {
             return {
               status: "error",
               text: draft,
+              shown,
               violations: [],
               message: ev.error?.message ?? "The coach stopped unexpectedly.",
             };
@@ -198,13 +203,14 @@ export class RuntimeAgent {
             shown += v.release;
             yield { type: "text", text: v.release };
           }
-          if (v.violations) return { status: "violation", text: draft, violations: v.violations };
-          return { status: "ok", text: shown, violations: [] };
+          if (v.violations) return { status: "violation", text: draft, shown, violations: v.violations };
+          return { status: "ok", text: shown, shown, violations: [] };
         }
       }
       return {
         status: signal.aborted ? "aborted" : "error",
         text: draft,
+        shown,
         violations: [],
         message: "The coach's runtime exited.",
       };

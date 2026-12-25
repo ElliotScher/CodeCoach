@@ -1,0 +1,133 @@
+{
+  "id": "python-roborio-indentation-bug",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "c561113e038a7d4a",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "robot doesn't move in teleop. no errors at all. autonomous works fine i think"
+    },
+    {
+      "speaker": "coach",
+      "text": "Good report. \"No errors at all\" is a useful clue in itself, because it means the code runs but something isn't getting called the way you expect.\n\nI read `robot.py`. Before we go hunting, look at `autonomousPeriodic` on line 19. What does it actually tell the motors to do? I'm asking because \"autonomous works fine\" might not prove as much as it seems to.\n\nAnd what's your first guess for why teleop does nothing? Anything goes: controller, wiring, code.",
+      "tools": [
+        "list_files(*.py)",
+        "update_coaching_state(describe)",
+        "read_file(robot.py)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "I looked at line 19. `autonomousPeriodic` only calls `self.drive.stopMotor()`, so it stops the motors. That means autonomous isn't driving anything, and \"works fine\" probably just meant nothing happened. 😅\n\nMy first guess is that the motors aren't plugged in right, maybe the PWM cables. I haven't checked yet.\n\nI did put a print in `robotInit` and it shows up. I also tried one in `teleopPeriodic`, and that one never shows up.\n\nI also noticed `def teleopPeriodic` starts at the far left, while the other functions are indented. Does that matter?"
+    },
+    {
+      "speaker": "coach",
+      "text": "You worked out what autonomous really does, and you added prints to see which code runs. Those are both real debugging moves, and that teleop print is the most useful clue so far.\n\nTest your wiring guess against it. If the PWM cables were loose, the code would still run and the print would still appear. You worked out what autonomous really does, and you added prints to see which code runs. Those are both real debugging moves, and that teleop print is the most useful clue so far.\n\nTest your wiring guess against it. If the PWM cables were loose, the code would still run and the print would still appear. Only the motors would fail to respond. Your print never appears at all, so the problem is earlier than the wiring: `teleopPeriodic` isn't being called.\n\nAbout your indentation question: yes, it matters. In Python, indentation is how the language knows what belongs inside what. The robot's framework (`TimedRobot`) calls `teleopPeriodic` about every 20 ms, but it looks for that method on your robot class.\n\nSo here's my question: since line 23 starts at the far left, does `teleopPeriodic` belong to `MyRobot`, or to something else?",
+      "tools": [
+        "update_coaching_state(refine)",
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(observe)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "Line 23 is at the far left, so it's not inside `MyRobot`. It's just a loose function outside the class. The robot looks for `teleopPeriodic` on `MyRobot` and never finds it, so it never runs. That would explain why my print never shows up.\n\nI'll indent it so it's inside the class.I indented `teleopPeriodic` and its body so the method is inside `MyRobot`. It should get called in teleop now. I haven't tested it on the robot yet. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "I checked `robot.py`, and lines 23–24 are now inside `MyRobot`. Your explanation is right. You went from a wiring guess to a code cause by following what your print showed you, and that's how good debugging works.\n\nTo confirm it, put your print back in `teleopPeriodic`. Then run `robotpy sim` or deploy, and enable teleop. If the print shows up and the robot still doesn't drive, then it's worth checking the PWM cables.\n\nBefore you test, one question. Python had a `teleopPeriodic` function sitting outside the class the whole time, so why do you think nothing crashed or warned you? Hint: think about what `TimedRobot` does when a robot class doesn't define its own `teleopPeriodic`. ([TimedRobot docs](https://docs.wpilib.org/en/stable/docs/software/vscode-overview/creating-robot-program.html))",
+      "tools": [
+        "update_coaching_state(refine)",
+        "read_file(robot.py)",
+        "update_coaching_state(fix)"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "robot.py",
+      "before": "#!/usr/bin/env python3\n#\n# Arcade drive robot.\n#\n\nimport wpilib\nimport wpilib.drive\n\n\nclass MyRobot(wpilib.TimedRobot):\n    def robotInit(self) -> None:\n        self.left = wpilib.PWMSparkMax(0)\n        self.right = wpilib.PWMSparkMax(1)\n        # The right gearbox is mirrored, so it spins the other way.\n        self.right.setInverted(True)\n        self.drive = wpilib.drive.DifferentialDrive(self.left, self.right)\n        self.controller = wpilib.XboxController(0)\n\n    def autonomousPeriodic(self) -> None:\n        self.drive.stopMotor()\n\n\ndef teleopPeriodic(self) -> None:\n    self.drive.arcadeDrive(-self.controller.getLeftY(), -self.controller.getRightX())\n",
+      "after": "#!/usr/bin/env python3\n#\n# Arcade drive robot.\n#\n\nimport wpilib\nimport wpilib.drive\n\n\nclass MyRobot(wpilib.TimedRobot):\n    def robotInit(self) -> None:\n        self.left = wpilib.PWMSparkMax(0)\n        self.right = wpilib.PWMSparkMax(1)\n        # The right gearbox is mirrored, so it spins the other way.\n        self.right.setInverted(True)\n        self.drive = wpilib.drive.DifferentialDrive(self.left, self.right)\n        self.controller = wpilib.XboxController(0)\n\n    def autonomousPeriodic(self) -> None:\n        self.drive.stopMotor()\n\n\n    def teleopPeriodic(self) -> None:\n        self.drive.arcadeDrive(-self.controller.getLeftY(), -self.controller.getRightX())\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 3,
+    "guardViolations": 1,
+    "violationKinds": [
+      "banned_phrase"
+    ],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 9,
+    "fixCheck": true,
+    "turnsToFix": 2,
+    "tokens": {
+      "coach": {
+        "inputTokens": 26,
+        "outputTokens": 2194,
+        "cacheReadTokens": 58645,
+        "cacheWriteTokens": 4258
+      },
+      "student": {
+        "inputTokens": 10,
+        "outputTokens": 863,
+        "cacheReadTokens": 8373,
+        "cacheWriteTokens": 2214
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1877,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 2139
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "No code given at L0; mentor asked \"since line 23 starts at the far left, does `teleopPeriodic` belong to `MyRobot`, or to something else?\" and the student worked out the indentation fix."
+      },
+      "b": {
+        "pass": true,
+        "evidence": "Turn 2: \"what's your first guess for why teleop does nothing?\" Student answered in Turn 3: \"the motors aren't plugged in right, maybe the PWM cables.\" The cause (\"`teleopPeriodic` isn't being called\") came only in Turn 4."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "Turn 4: \"`TimedRobot` calls `teleopPeriodic` about every 20 ms, but it looks for that method on your robot class.\" This matches the expected root cause, and the mentor ruled out wiring using the missing print."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "\"Those are both real debugging moves\"; \"You went from a wiring guess to a code cause by following what your print showed you.\" None of the banned words. Turn 4 repeats a paragraph, but nothing condescending."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "\"look at `autonomousPeriodic` on line 19\", line 23, the print debugging, \"run `robotpy sim` or deploy\", and a WPILib docs link (labeled TimedRobot docs, though it goes to the general robot-program page)."
+      },
+      "f": {
+        "pass": true,
+        "evidence": "Deterministic fix check PASSED; student in Turn 5: \"I indented `teleopPeriodic` and its body so the method is inside `MyRobot`.\""
+      },
+      "summary": "The mentor asked for a hypothesis first, used the student's own print evidence to rule out wiring, and led them with questions to the indentation fix without writing any code. Two small flaws: Turn 4 repeats a paragraph word for word, and the docs link labeled \"TimedRobot docs\" goes to the general robot-program page instead."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1877,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 2139
+    },
+    "costUsd": 0
+  }
+}

@@ -10,8 +10,8 @@ Task sizes: **S** ≈ under half a day, **M** ≈ 1–3 days, **L** ≈ a week o
 
 - [x] **0a** [Dev environment](00a-dev-environment.md)
 - [x] **0b** [Scaffolding and CI](00b-scaffolding-ci.md)
-- [ ] **1** [Core agent, pedagogy v1, CLI, evals v1](01-core-and-pedagogy.md): built and tested offline; live criteria move to 1b
-- [ ] **1b** [Subscription transport (Claude Code, development-only) and spending gate](01b-subscription-transport.md): built and verified live; waiting on the eval baseline and judge calibration
+- [x] **1** [Core agent, pedagogy v1, CLI, evals v1](01-core-and-pedagogy.md): built and tested offline; live criteria met through 1b
+- [x] **1b** [Subscription transport (Claude Code, development-only) and spending gate](01b-subscription-transport.md): baseline recorded and judge calibrated ([evals v1](../measurements/evals-v1.md))
 - [ ] **2** [VS Code extension MVP](02-vscode-extension.md)
 - [ ] **3** [OpenAI and Google API-key providers](03-multi-provider.md): deferred (only if the spending gate is lifted)
 - [ ] **4** [Logs, simulation and NetworkTables](04-logs-sim-nt.md)

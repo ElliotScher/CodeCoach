@@ -93,7 +93,10 @@ describe("Coach", () => {
   test("records a prompt hash and tool list including update_coaching_state", () => {
     const { c } = coach([]);
     expect(c.prompt.hash).toMatch(/^[0-9a-f]{16}$/);
-    expect(c.prompt.versions).toBe("persona@1 rules@1 levels/L0@1");
+    expect(c.prompt.versions).toBe(
+      "persona@1 rules@2 levels/L0@1 phases/idle@1 phases/describe@2 phases/hypothesize@2 phases/experiment@1 " +
+        "phases/observe@1 phases/refine@1 phases/fix@1 phases/reflect@1 phases/explain@1",
+    );
   });
 });
 

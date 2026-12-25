@@ -88,10 +88,29 @@ describe("RuntimeAgent", () => {
     );
     const r = await run(a.send({ text: "help", escapeHatch: false }));
     expect(runtime.interrupts).toBe(1);
-    expect(runtime.sent[1]).toMatch(/^\(Message from CodeCoach, not the student\.[^\n]*\)\nFix: bad word/);
+    // The student already saw "Here: ", so the retry is told to continue after it, not start over.
+    expect(runtime.sent[1]).toMatch(/^\(Message from CodeCoach, not the student\.\)/);
+    expect(runtime.sent[1]).toContain("<already_shown>\nHere:\n</already_shown>");
+    expect(runtime.sent[1]).toMatch(/don't repeat it/);
+    expect(runtime.sent[1]).toMatch(/\nFix: bad word$/);
     expect(r.text).toBe("Here: What do you think the default command does?");
     expect(r.end).toMatchObject({ outcome: "ok", violations: [{ kind: "test" }] });
     expect(JSON.stringify(a.messages)).not.toContain("BAD");
+    expect(a.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      content: [{ type: "text", text: "Here: What do you think the default command does?" }],
+    });
+  });
+
+  test("a reply blocked before anything was shown says the student saw none of it", async () => {
+    const { a, runtime } = agent([{ steps: [{ text: "BAD start" }] }, { steps: [{ text: "What have you tried?" }] }], {
+      guard: badWordGuard,
+    });
+    const r = await run(a.send({ text: "help", escapeHatch: false }));
+    expect(runtime.sent[1]).toBe(
+      "(Message from CodeCoach, not the student. The student did not see your last reply.)\nFix: bad word",
+    );
+    expect(r.text).toBe("What have you tried?");
   });
 
   test("twice blocked falls back", async () => {

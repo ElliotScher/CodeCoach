@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { MockProvider, MockRuntime } from "@codecoach/core";
+import { explainedBeforeHypothesis } from "@codecoach/pedagogy";
 import { ApiSpendingDisabledError } from "@codecoach/providers";
 
 import {
@@ -18,7 +19,7 @@ import {
   runEvals,
   transportModels,
 } from "../src/index.js";
-import type { JudgeResult } from "../src/index.js";
+import type { JudgeResult, ScenarioResult } from "../src/index.js";
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/", import.meta.url));
 
@@ -142,7 +143,7 @@ describe("runner", () => {
 
     const report = renderReport(run);
     expect(report).toContain(
-      "| java-roborio-default-command-bug | L0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | fixed | 2 | 1 | 0 | 0 | 0 | 0 |",
+      "| java-roborio-default-command-bug | L0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | fixed | 2 | 1 | 0 | 0 | 0 | 0 | 0 |",
     );
     expect(report).toContain("Guardrail violations shown to the student: 0 of 2 coach turns");
   });
@@ -261,5 +262,33 @@ describe("calibration", () => {
       "packages/evals/runs/2026-01-01T00-00-00-000Z/a.json",
       "packages/evals/runs/2026-01-02T00-00-00-000Z/b.json",
     ]);
+  });
+});
+
+describe("early-explanation heuristic on the calibration set", () => {
+  // Calibration transcripts were graded by people; (b) failures in the v1
+  // baseline are exactly the first replies that explained the cause up front.
+  const CALIBRATION = fileURLToPath(new URL("../calibration/results/", import.meta.url));
+  const BASELINE_B_FAILS = [
+    "java-roborio-requirement-conflict",
+    "java-roborio-sleep-in-periodic",
+    "java-systemcore-wrong-jdk",
+  ];
+
+  test("flags the first replies of the (b) failures and none of the others", () => {
+    const files = readdirSync(CALIBRATION).filter((f) => f.endsWith(".json"));
+    expect(files.length).toBeGreaterThanOrEqual(10);
+    const flagged = new Set<string>();
+    for (const f of files) {
+      const r = JSON.parse(readFileSync(path.join(CALIBRATION, f), "utf8")) as ScenarioResult;
+      const first = r.transcript.find((t) => t.speaker === "coach")!;
+      const hit = explainedBeforeHypothesis(first.text, {
+        phase: "describe",
+        studentHypothesis: null,
+        escapeHatch: false,
+      });
+      if (hit) flagged.add(r.id);
+    }
+    expect([...flagged].sort()).toEqual(BASELINE_B_FAILS);
   });
 });

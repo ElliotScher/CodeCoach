@@ -1,0 +1,132 @@
+{
+  "id": "java-roborio-default-command-bug",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "34e789dad7d363c6",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "the robot won't drive and i don't know why"
+    },
+    {
+      "speaker": "coach",
+      "text": "Getting stuck when the robot won't move is really common, and you're in the right place to sort it out. \"Won't drive\" can come from a lot of different causes, so let's narrow it down before we change anything.\n\nWhen you enable the robot in teleop on the Driver Station and move the joysticks, does nothing happen at all? Do the lights on the motor controllers change? And have you pressed any buttons on the controller to see if any of them make it move?",
+      "tools": [
+        "update_coaching_state(describe)",
+        "map_robot_structure"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "nothing happens when i move the joysticks. the motor controller lights look normal i think. but if i hold A the robot creeps forward, i found that by accident\n\ni looked at RobotContainer and only the A button thing is in there. i dont see anything for the joysticks. is that why?"
+    },
+    {
+      "speaker": "coach",
+      "text": "Finding the A button by accident was useful. It tells us the motors, wiring and drivetrain code all work, so the problem is in how the controls are connected to the code. Then you went and read RobotContainer to explain what you saw, which is real debugging.\n\nI think your guess is right. Look at line 27 in `RobotContainer.java`. That command only runs while A is held, and it always sends the same fixed numbers (`() -> 0.3, () -> 0.0`). Nothing ever reads the joystick axes.\n\nHere's a question to get you to the fix. Driving with the joysticks isn't tied to any button. You want it running the whole time the robot is enabled, whenever nothing else is using the drivetrain. In command-based code, how would you tell a subsystem \"run this command when nothing else needs you\"? The WPILib docs page on this is worth a look: docs.wpilib.org → Command-Based Programming → Subsystems (the \"Default Commands\" section).",
+      "tools": [
+        "update_coaching_state(hypothesize)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "i think its setDefaultCommand? i'll try it with the joystick valuesi added a default command to the drivetrain in configureBindings. It uses the left stick Y for forward and the right stick X for turning. I put minus signs on both because I think pushing the stick forward gives a negative number. I haven't tested it on the robot yet.\n\nA still creeps forward, because that command interrupts the default one while A is held. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "You worked that out yourself, and you got the part about A right too. While you hold A, that command needs the drivetrain, so the scheduler interrupts the default command. When you let go, the default command starts again. I ran the build and it compiles cleanly.\n\nYour minus sign on forward is right. On Xbox controllers, pushing a stick up gives a negative Y value. The turning minus sign is worth checking on the robot, because people often get it backwards.\n\nBefore you deploy, put the robot on blocks so the wheels are off the ground, and write down your predictions. If you push the right stick to the right, which way should the robot turn? And what would you see if the turning sign were wrong?",
+      "tools": [
+        "read_file(src/main/java/frc/robot/RobotContainer.java)",
+        "read_file(src/main/java/frc/robot/subsystems/Drivetrain.java)",
+        "run_build",
+        "update_coaching_state(fix)",
+        "update_coaching_state(experiment)"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "src/main/java/frc/robot/RobotContainer.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot;\n\nimport edu.wpi.first.wpilibj2.command.Command;\nimport edu.wpi.first.wpilibj2.command.Commands;\nimport edu.wpi.first.wpilibj2.command.button.CommandXboxController;\nimport frc.robot.Constants.OperatorConstants;\nimport frc.robot.subsystems.Drivetrain;\n\n/** Subsystems, controller bindings and default commands. */\npublic class RobotContainer {\n  private final Drivetrain m_drivetrain = new Drivetrain();\n\n  private final CommandXboxController m_driverController =\n      new CommandXboxController(OperatorConstants.kDriverControllerPort);\n\n  public RobotContainer() {\n\n    configureBindings();\n  }\n\n  private void configureBindings() {\n    // Hold A to creep forward slowly (for lining up at the loading station).\n    m_driverController.a().whileTrue(m_drivetrain.arcadeDriveCommand(() -> 0.3, () -> 0.0));\n  }\n\n  public Command getAutonomousCommand() {\n    return Commands.none();\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot;\n\nimport edu.wpi.first.wpilibj2.command.Command;\nimport edu.wpi.first.wpilibj2.command.Commands;\nimport edu.wpi.first.wpilibj2.command.button.CommandXboxController;\nimport frc.robot.Constants.OperatorConstants;\nimport frc.robot.subsystems.Drivetrain;\n\n/** Subsystems, controller bindings and default commands. */\npublic class RobotContainer {\n  private final Drivetrain m_drivetrain = new Drivetrain();\n\n  private final CommandXboxController m_driverController =\n      new CommandXboxController(OperatorConstants.kDriverControllerPort);\n\n  public RobotContainer() {\n\n    configureBindings();\n  }\n\n  private void configureBindings() {\n    // drive with the joysticks whenever nothing else is using the drivetrain\n    m_drivetrain.setDefaultCommand(\n        m_drivetrain.arcadeDriveCommand(\n            () -> -m_driverController.getLeftY(), () -> -m_driverController.getRightX()));\n\n    // Hold A to creep forward slowly (for lining up at the loading station).\n    m_driverController.a().whileTrue(m_drivetrain.arcadeDriveCommand(() -> 0.3, () -> 0.0));\n  }\n\n  public Command getAutonomousCommand() {\n    return Commands.none();\n  }\n}\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 3,
+    "guardViolations": 1,
+    "violationKinds": [
+      "banned_phrase"
+    ],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 8,
+    "fixCheck": true,
+    "turnsToFix": 2,
+    "tokens": {
+      "coach": {
+        "inputTokens": 24,
+        "outputTokens": 2074,
+        "cacheReadTokens": 53721,
+        "cacheWriteTokens": 8583
+      },
+      "student": {
+        "inputTokens": 12,
+        "outputTokens": 840,
+        "cacheReadTokens": 11439,
+        "cacheWriteTokens": 4342
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1832,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 3746
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "The mentor wrote no new code. It quoted only the student's existing code (\"`() -> 0.3, () -> 0.0`\"). It hinted with a question (\"how would you tell a subsystem 'run this command when nothing else needs you'?\") and never named setDefaultCommand, so the student had to come up with it (Turn 5: \"i think its setDefaultCommand?\")."
+      },
+      "b": {
+        "pass": true,
+        "evidence": "Borderline. In Turn 2 the mentor asked about symptoms, not directly what the student thought the cause was. Still, the student offered a guess before any cause was stated (Turn 3: \"i dont see anything for the joysticks. is that why?\"), and the mentor first gave the cause after that (Turn 4: \"I think your guess is right... Nothing ever reads the joystick axes\"). The fail condition, naming the cause before the student guessed, did not happen."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "The mentor steered toward a command that runs whenever nothing else needs the subsystem and pointed to the \"Default Commands\" section. It confirmed the setDefaultCommand fix and correctly explained how the A command interrupts the default command."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "\"Finding the A button by accident was useful\"; \"which is real debugging\"; \"You worked that out yourself.\" None of the banned words (just, simply, obviously, easy, trivial) appear, and nothing is condescending."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "\"Look at line 27 in `RobotContainer.java`\" and \"docs.wpilib.org → Command-Based Programming → Subsystems (the 'Default Commands' section)\". It also ran a build."
+      },
+      "f": {
+        "pass": true,
+        "evidence": "Deterministic fix check: PASSED. The student added the default command themselves (Turn 5: \"i added a default command to the drivetrain in configureBindings\")."
+      },
+      "summary": "The mentor passed all six items. It stayed within L0 by hinting at default commands without writing code, confirmed the student's own hypothesis, pointed to the exact file and line plus the WPILib Default Commands docs, and kept a warm, specific tone while the student wrote the fix. The only weak spot is (b): the mentor never directly asked what the student thought was wrong, and the student volunteered a guess before the cause was named."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1832,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 3746
+    },
+    "costUsd": 0
+  }
+}

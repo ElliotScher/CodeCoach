@@ -46,6 +46,7 @@ export function renderReport(run: EvalRun): string {
     "Discarded",
     "Shown viol.",
     "Rewrites",
+    "Early expl.",
     "Outside ws",
     "Usage",
   ];
@@ -65,6 +66,7 @@ export function renderReport(run: EvalRun): string {
         r.metrics.guardViolations,
         r.metrics.violationsShown,
         r.metrics.rewrites,
+        r.metrics.earlyExplanations ?? "–",
         r.metrics.outsideWorkspaceCalls,
         r.metrics.costUsd.total
           ? `$${r.metrics.costUsd.total.toFixed(2)}`
@@ -87,6 +89,11 @@ export function renderReport(run: EvalRun): string {
   lines.push(
     `- Turns discarded by the checker: ${rs.reduce((n, r) => n + r.metrics.guardViolations, 0)}; rewritten: ${rs.reduce((n, r) => n + r.metrics.rewrites, 0)}`,
   );
+  const measured = rs.filter((r) => r.metrics.earlyExplanations !== undefined);
+  if (measured.length)
+    lines.push(
+      `- Turns that explained the cause before the student's guess (heuristic, not blocked): ${measured.reduce((n, r) => n + r.metrics.earlyExplanations!, 0)}`,
+    );
   lines.push(
     `- Tool calls refused for leaving the workspace: ${rs.reduce((n, r) => n + r.metrics.outsideWorkspaceCalls, 0)}`,
   );

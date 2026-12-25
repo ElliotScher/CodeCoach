@@ -126,6 +126,18 @@ describe("prompt assembly", () => {
     expect(assemblePrompt({ ...base, tools: tools.slice(1) }).hash).not.toBe(h);
   });
 
+  test("the hash and versions cover the phase prompts", () => {
+    const a = assemblePrompt(base);
+    expect(a.versions).toContain(`phases/describe@${PROMPTS.phases.describe.version}`);
+    const saved = PROMPTS.phases.describe.body;
+    PROMPTS.phases.describe.body = `${saved} (changed)`;
+    try {
+      expect(assemblePrompt(base).hash).not.toBe(a.hash);
+    } finally {
+      PROMPTS.phases.describe.body = saved;
+    }
+  });
+
   test("layer order: persona, rules, level, then the project in its own block", () => {
     const [core, project] = assemblePrompt(base).system;
     const i = (s: string) => core!.text.indexOf(s);
@@ -174,6 +186,20 @@ describe("turn context", () => {
     expect(text).toContain("Phase: hypothesize.");
     expect(text).toContain("hypothesis: none yet");
     expect(text).toContain('"printed joystick values"');
+  });
+
+  test("until the student guesses, the coach is told not to explain the cause", () => {
+    const guard = /haven't guessed the cause yet/;
+    for (const phase of ["idle", "describe", "hypothesize"] as const)
+      expect(renderTurnContext(at(phase), { level: "L0", escapeHatch: false })).toMatch(guard);
+    expect(
+      renderTurnContext(at("hypothesize", { studentHypothesis: "the wifi is laggy" }), {
+        level: "L0",
+        escapeHatch: false,
+      }),
+    ).not.toMatch(guard);
+    expect(renderTurnContext(at("explain"), { level: "L0", escapeHatch: false })).not.toMatch(guard);
+    expect(renderTurnContext(at("describe"), { level: "L0", escapeHatch: true })).not.toMatch(guard);
   });
 
   test("the escape hatch asks for a guess before explaining", () => {

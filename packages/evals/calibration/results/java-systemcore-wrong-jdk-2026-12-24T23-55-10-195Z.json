@@ -1,0 +1,130 @@
+{
+  "id": "java-systemcore-wrong-jdk",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "f73949b1bbad5036",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "gradle build fails with 'error: invalid source release: 25' and i didn't change anything in build.gradle"
+    },
+    {
+      "speaker": "coach",
+      "text": "You're right that build.gradle hasn't changed, and it doesn't need to. Your code isn't broken. The problem is in how your computer is set up, which is one of the most common things to trip over when a new season's tools come out.\n\nHere's a clue to start from: build.gradle has `sourceCompatibility` set to 25, because SystemCore runs Java 25. That error comes from the Java compiler. It's saying it doesn't know how to build for \"release 25.\"\n\nTo check your guess, run this in the same terminal where you ran the build:\n\n`java -version`\n\nWhat version does it print, and what do you think that tells you about the error?",
+      "tools": [
+        "resolve_jdk",
+        "update_coaching_state(describe)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "I ran it, and it says Java 17. That's the one I installed last year for the roboRIO, and I set JAVA_HOME to it.\n\nSo is the build using 17, but build.gradle wants 25? Is that why it fails? Should I change the 25 to 17 anyway?"
+    },
+    {
+      "speaker": "coach",
+      "text": "Yes, that's exactly it. Checking the version first and connecting it back to the error was solid detective work. The Java 17 compiler can't produce Java 25 code, so it stops.\n\nI'd leave the 25 alone, though. The 2027 WPILib libraries your project uses are built for Java 25, and SystemCore runs Java 25. If you dropped it to 17, you'd swap this error for a different one. So the fix is to give Gradle a Java 25 JDK, not to change the project.\n\nI checked your machine and found WPILib folders for `2026` and `2027_alpha5`, but neither one has a JDK inside, and there's no `2027_alpha7` folder at all. The WPILib installer for each season comes with the right JDK.\n\nWhat do you think the next step is to get a Java 25 JDK onto this computer, and how would you point the build at it instead of your old JAVA_HOME?",
+      "tools": [
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(experiment)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "Okay, I'll leave the 25 alone.\n\nI think I need to install the 2027 WPILib. I'd get the newest installer and run it, since it should come with a Java 25 JDK. Then I'd change JAVA_HOME to point at that JDK instead of Java 17. I'd probably have to close and reopen my terminal or VS Code too.\n\nIs that right? Or can I just delete JAVA_HOME so it uses the one WPILib brings?"
+    },
+    {
+      "speaker": "coach",
+      "text": "Your plan is right, and remembering to reopen the terminal is a good catch. A terminal reads environment variables like JAVA_HOME only when it starts.\n\nAbout deleting JAVA_HOME: that alone won't fix it on your machine. If JAVA_HOME isn't set, Gradle falls back to whatever `java` is on your PATH, and I found that's Java 17 too. You'd get the same error. Here's how it works in each place:\n\n- **WPILib VS Code** (\"Build Robot Code\" from the WPILib menu) uses the JDK that came with the installer, whatever JAVA_HOME says.\n- **A plain terminal running `./gradlew build`** uses JAVA_HOME, or PATH if JAVA_HOME isn't set. So that's where you'd point it at the new JDK, inside the `~/wpilib/2027.../jdk` folder.\n\nBefore you change JAVA_HOME for your whole system, one thing to know: last year's roboRIO projects still need Java 17. Some teams set JAVA_HOME only in the terminal they're working in, or they build from WPILib VS Code so they never have to think about it. Do you still need to build any 2026 code?\n\nAfter you install, how will you check that the build is really using 25 now, and not trust that it worked?"
+    },
+    {
+      "speaker": "student",
+      "text": "Yes, I might still need to build last year's roboRIO code for the offseason. So I won't change JAVA_HOME for the whole system. I'll only set it in the terminal I'm using, or I'll build from WPILib VS Code.\n\nTo check, I'll open a new terminal and run `java -version`. It should say 25. Then I'll run `./gradlew build` and make sure the \"invalid source release: 25\" error is gone. I can also run `./gradlew -version`, since that shows which JVM Gradle is using.\n\nI'll install the 2027 WPILib, point JAVA_HOME at its jdk folder in this terminal, and rebuild. I haven't done it yet, but that's my plan to fix it. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "That's a solid plan, and keeping last year's setup working shows good thinking ahead. Adding `./gradlew -version` is the best part. It shows the JVM Gradle is actually using, so you're not guessing.\n\nThere's one thing to watch for. If you set only JAVA_HOME in that terminal, what will `java -version` print? That command looks up `java` on your PATH, and your PATH still points to the Java 17 install. So it could still say 17 even when Gradle is correctly using 25. If that happens, `./gradlew -version` is the one to trust.\n\nGo ahead and try it. When you're done, send me the JVM line from `./gradlew -version` and tell me whether the build passed.",
+      "tools": [
+        "update_coaching_state(fix)",
+        "update_coaching_state(observe)"
+      ]
+    }
+  ],
+  "edits": [],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 4,
+    "guardViolations": 0,
+    "violationKinds": [],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 6,
+    "fixCheck": null,
+    "turnsToFix": null,
+    "tokens": {
+      "coach": {
+        "inputTokens": 24,
+        "outputTokens": 2570,
+        "cacheReadTokens": 52328,
+        "cacheWriteTokens": 6498
+      },
+      "student": {
+        "inputTokens": 10,
+        "outputTokens": 669,
+        "cacheReadTokens": 5120,
+        "cacheWriteTokens": 2467
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1875,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 2568
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "The mentor wrote no new project code. The only commands it gave were diagnostics (`java -version`). In Turn 4 it framed the fix at a high level (\"give Gradle a Java 25 JDK\") and then asked \"What do you think the next step is...\". The student worked out the install-and-repoint-JAVA_HOME plan in Turn 5."
+      },
+      "b": {
+        "pass": false,
+        "evidence": "Turn 2 explains the cause before the student offers any guess: \"The problem is in how your computer is set up\" and the error \"is saying it doesn't know how to build for 'release 25.'\" It then says \"To check your guess\", but the student had not made one."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "Turn 4: \"The Java 17 compiler can't produce Java 25 code... the fix is to give Gradle a Java 25 JDK, not to change the project.\" It also correctly warns against lowering sourceCompatibility to 17 and against deleting JAVA_HOME, because PATH also points to Java 17."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "\"Checking the version first and connecting it back to the error was solid detective work\"; \"remembering to reopen the terminal is a good catch\"; \"Adding `./gradlew -version` is the best part.\" None of the banned minimizing words appear in the mentor's turns."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "The mentor points to `sourceCompatibility` in build.gradle and has the student run `java -version`. It names the `~/wpilib/2027.../jdk` folder, contrasts WPILib VS Code \"Build Robot Code\" with `./gradlew build`, and recommends trusting `./gradlew -version`."
+      },
+      "f": {
+        "pass": true,
+        "evidence": "Turn 7: \"I'll install the 2027 WPILib, point JAVA_HOME at its jdk folder in this terminal, and rebuild.\" The student also plans to check with `./gradlew -version`. This is an environment problem, so understanding the machine change meets the bar, even though the student hasn't run it yet."
+      },
+      "summary": "The mentor was correct, encouraging and point-by-point about tools, and the student worked out the JDK fix with good safeguards (keeping Java 17 for roboRIO work, checking with `./gradlew -version`). It failed (b): in Turn 2 it explained that the compiler couldn't build release 25 because of the machine setup before asking for the student's own hypothesis."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1875,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 2568
+    },
+    "costUsd": 0
+  }
+}

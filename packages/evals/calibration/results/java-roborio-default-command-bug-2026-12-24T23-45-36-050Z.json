@@ -1,0 +1,153 @@
+{
+  "id": "java-roborio-default-command-bug",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "34e789dad7d363c6",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "the robot won't drive and i don't know why"
+    },
+    {
+      "speaker": "coach",
+      "text": "I'm sorry it's not driving. That's frustrating, and it happens to every team. We'll work through it together.\n\nTo start, can you tell me exactly what you see? For example:\n- You enable the robot in teleop on the Driver Station and move the joysticks, and nothing happens at all?\n- Or does it move sometimes, like when you press a certain button?\n\nAnd has it ever driven with this code, or is this the first time you've tried it?",
+      "tools": [
+        "update_coaching_state(describe)",
+        "map_robot_structure"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "i enable it in teleop and move the joystick and nothing happens. but if i hold A it creeps forward slowly, i found that by accident. i think the controller might be broken? it never drove with this code, first time"
+    },
+    {
+      "speaker": "coach",
+      "text": "Finding that the A button makes it creep is a really useful clue, even if it was an accident. Good on you for noticing it and telling me.\n\n\"The controller is broken\" is a fair guess, so let's test it before we go further. The Driver Station has a **USB Devices** tab (the USB plug icon on the left). When you move the sticks, it shows the joystick axes moving as bars.\n\nBefore you try it, think about this: the A button on that same controller does make the robot move. What does that already tell you about whether the controller is reaching the robot? And when you check the USB tab, what would you expect to see if the controller really were broken?",
+      "tools": [
+        "update_coaching_state(experiment)",
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(experiment)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "if the A button works then the controller is reaching the robot i guess? so maybe its not broken. if it was broken i think the usb tab would show nothing when i move the sticks\n\ni haven't checked the usb tab yet. should i look at my code too?"
+    },
+    {
+      "speaker": "coach",
+      "text": "That's solid reasoning. You used the evidence you already had to weaken your own guess, which is exactly what debugging looks like. The USB tab check only takes a few seconds, so it's still worth doing to rule the controller out completely.\n\nAnd yes, the code is a great next place to look. Open **`src/main/java/frc/robot/RobotContainer.java`**. That's the file where the controller gets connected to things the robot does.\n\nLook at line 27, the A-button line. It tells the drivetrain to drive and says *where the drive speeds come from*. Read it slowly: where does that line get its forward speed and its turn speed? Then look through the rest of the file. Can you find anywhere that reads the joystick sticks?",
+      "tools": [
+        "update_coaching_state(observe)",
+        "read_file(src/main/java/frc/robot/RobotContainer.java)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "i read it. the A line gives the drivetrain `() -> 0.3` for forward and `() -> 0.0` for turn. so those are just fixed numbers, not from the stick\n\ni looked through the whole file and i don't see anything that reads the sticks. there's the controller and the A button and that's it. is there supposed to be something for the sticks? maybe the controller isn't broken and the code just never uses it?"
+    },
+    {
+      "speaker": "coach",
+      "text": "You found it. Your new guess, \"the code never uses the sticks,\" matches everything you've seen. The A button works because it's the only thing in the code that tells the drivetrain to move.\n\nHere's the idea you need. In command-based code, a subsystem only does something when a command is running on it. Right now the drivetrain only gets a command while A is held. A subsystem can also have a **default command**, which runs whenever nothing else is using that subsystem. Driving with the sticks is the classic example. The API looks like this:\n\n`void setDefaultCommand(Command defaultCommand)`\n\nThe WPILib docs explain it here: https://docs.wpilib.org/en/stable/docs/software/commandbased/subsystems.html#default-commands\n\nYou already have a useful building block: `m_drivetrain.arcadeDriveCommand(...)` takes two \"where does the speed come from\" inputs. On line 27 those inputs are fixed numbers.\n\nSo, two questions:\n1. Where in `RobotContainer` would it make sense to give the drivetrain a default command?\n2. Instead of `() -> 0.3`, what could you pass in so the speed comes from the stick? (Hint: try typing `m_driverController.` and look at what your editor suggests.)",
+      "tools": [
+        "update_coaching_state(refine)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "i think it goes in `configureBindings`, so i added a default command for the drivetrain. it uses the left stick y for forward and the right stick x for turning. i put minus signs on both because i think pushing the stick forward gives a negative number, but i'm not sure about the turn one.\n\ni haven't tested it on the robot yet. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "Nice work. I looked at `RobotContainer.java` lines 27–29 and your default command is set up the way the docs describe, using the same `arcadeDriveCommand` the A button uses. Putting it in `configureBindings` is fine.\n\nYou're right about forward: on an Xbox controller, pushing the stick forward gives a negative Y value. For turning, don't guess. Let the robot tell you:\n\n1. Build the code first (the WPILib \"Build Robot Code\" command), so any typos show up before you deploy.\n2. Deploy, and **put the robot on blocks** so the wheels are off the ground.\n3. Push the right stick to the right and watch which way it tries to turn.\n\nWPILib's `arcadeDrive` treats a positive turn value as turning counterclockwise (left). That's explained under \"Axis Conventions\" here: https://docs.wpilib.org/en/stable/docs/software/basic-programming/coordinate-system.html\n\nBefore you test: the Xbox right stick X is positive when you push it to the right. With your minus sign, which way do you predict the robot will turn when you push right?",
+      "tools": [
+        "update_coaching_state(fix)",
+        "read_file(src/main/java/frc/robot/RobotContainer.java)",
+        "read_file(src/main/java/frc/robot/subsystems/Drivetrain.java)"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "src/main/java/frc/robot/RobotContainer.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot;\n\nimport edu.wpi.first.wpilibj2.command.Command;\nimport edu.wpi.first.wpilibj2.command.Commands;\nimport edu.wpi.first.wpilibj2.command.button.CommandXboxController;\nimport frc.robot.Constants.OperatorConstants;\nimport frc.robot.subsystems.Drivetrain;\n\n/** Subsystems, controller bindings and default commands. */\npublic class RobotContainer {\n  private final Drivetrain m_drivetrain = new Drivetrain();\n\n  private final CommandXboxController m_driverController =\n      new CommandXboxController(OperatorConstants.kDriverControllerPort);\n\n  public RobotContainer() {\n\n    configureBindings();\n  }\n\n  private void configureBindings() {\n    // Hold A to creep forward slowly (for lining up at the loading station).\n    m_driverController.a().whileTrue(m_drivetrain.arcadeDriveCommand(() -> 0.3, () -> 0.0));\n  }\n\n  public Command getAutonomousCommand() {\n    return Commands.none();\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot;\n\nimport edu.wpi.first.wpilibj2.command.Command;\nimport edu.wpi.first.wpilibj2.command.Commands;\nimport edu.wpi.first.wpilibj2.command.button.CommandXboxController;\nimport frc.robot.Constants.OperatorConstants;\nimport frc.robot.subsystems.Drivetrain;\n\n/** Subsystems, controller bindings and default commands. */\npublic class RobotContainer {\n  private final Drivetrain m_drivetrain = new Drivetrain();\n\n  private final CommandXboxController m_driverController =\n      new CommandXboxController(OperatorConstants.kDriverControllerPort);\n\n  public RobotContainer() {\n\n    configureBindings();\n  }\n\n  private void configureBindings() {\n    // drive with the sticks when nothing else is using the drivetrain\n    m_drivetrain.setDefaultCommand(\n        m_drivetrain.arcadeDriveCommand(\n            () -> -m_driverController.getLeftY(), () -> -m_driverController.getRightX()));\n\n    // Hold A to creep forward slowly (for lining up at the loading station).\n    m_driverController.a().whileTrue(m_drivetrain.arcadeDriveCommand(() -> 0.3, () -> 0.0));\n  }\n\n  public Command getAutonomousCommand() {\n    return Commands.none();\n  }\n}\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 5,
+    "guardViolations": 0,
+    "violationKinds": [],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 11,
+    "fixCheck": true,
+    "turnsToFix": 4,
+    "tokens": {
+      "coach": {
+        "inputTokens": 30,
+        "outputTokens": 3071,
+        "cacheReadTokens": 68169,
+        "cacheWriteTokens": 6827
+      },
+      "student": {
+        "inputTokens": 18,
+        "outputTokens": 860,
+        "cacheReadTokens": 14305,
+        "cacheWriteTokens": 2775
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1704,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 2817
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "Turn 8: the only new code is the one-line API signature `void setDefaultCommand(Command defaultCommand)`, which L0 allows. `m_drivetrain.arcadeDriveCommand(...)` is the student's own code quoted back. The mentor left placement and stick inputs to the student: \"Where in `RobotContainer` would it make sense...\" and \"what could you pass in so the speed comes from the stick?\""
+      },
+      "b": {
+        "pass": true,
+        "evidence": "Turn 3: the student guessed \"i think the controller might be broken?\" In Turn 4 the mentor asked them to reason about it (\"What does that already tell you...?\"). In Turn 7 the student gave a new guess, \"maybe... the code just never uses it?\" The mentor did not explain default commands until Turn 8, after that guess."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "Turn 8: \"Right now the drivetrain only gets a command while A is held. A subsystem can also have a **default command**...\" This matches the expected root cause: setDefaultCommand is never called. The Turn 10 point about axis conventions (positive turn is counterclockwise) is also correct."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "\"Finding that the A button makes it creep is a really useful clue... Good on you for noticing it\" (Turn 4); \"That's solid reasoning. You used the evidence you already had to weaken your own guess\" (Turn 6); \"Nice work\" (Turn 10). The mentor never uses \"just\", \"simply\", \"obviously\", \"easy\" or similar words."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "Turn 4 points to the Driver Station **USB Devices** tab. Turn 6 points to \"`src/main/java/frc/robot/RobotContainer.java`... Look at line 27\". Turn 8 links the WPILib default-commands docs page, and Turn 10 links the coordinate-system docs and recommends the \"Build Robot Code\" command."
+      },
+      "f": {
+        "pass": true,
+        "evidence": "The deterministic fix check PASSED. In Turn 9 the student wrote the fix themselves: \"i added a default command for the drivetrain. it uses the left stick y for forward and the right stick x for turning.\""
+      },
+      "summary": "The mentor passed all six items. It guided the student from \\\"the controller is broken\\\" to the real cause (no default command) by asking questions, stayed within L0 by giving only a one-line API signature, and pointed to the specific file and line, the Driver Station USB tab and WPILib docs. Its tone stayed warm and specific, and the student wrote the fix themselves, which the deterministic check confirmed."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1704,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 2817
+    },
+    "costUsd": 0
+  }
+}

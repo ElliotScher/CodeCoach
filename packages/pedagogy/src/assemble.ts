@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { GuardrailLevel, SystemBlock, ToolSpec } from "@codecoach/core";
 
 import { PROMPTS } from "./prompts.js";
+import { PHASES } from "./state.js";
 import type { CoachingState } from "./state.js";
 
 export interface StudentProfile {
@@ -14,9 +15,12 @@ export interface StudentProfile {
 
 export interface AssembledPrompt {
   system: SystemBlock[];
-  /** Content hash of tools + system, recorded with every session and eval transcript. */
+  /**
+   * Content hash of tools + system + the phase prompts (which reach the model in
+   * the turn context), recorded with every session and eval transcript.
+   */
   hash: string;
-  /** "persona@1 rules@1 levels/L0@1" */
+  /** "persona@1 rules@2 levels/L0@1 phases/idle@1 phases/describe@2 …" */
   versions: string;
 }
 
@@ -70,9 +74,16 @@ export function assemblePrompt(opts: {
     .update(stableJson(opts.tools))
     .update("\u0000")
     .update(system.map((b) => b.text).join("\u0000"))
+    .update("\u0000")
+    .update(PHASES.map((ph) => PROMPTS.phases[ph].body).join("\u0000"))
     .digest("hex")
     .slice(0, 16);
-  const versions = [PROMPTS.persona, PROMPTS.rules, PROMPTS.levels[opts.level]]
+  const versions = [
+    PROMPTS.persona,
+    PROMPTS.rules,
+    PROMPTS.levels[opts.level],
+    ...PHASES.map((ph) => PROMPTS.phases[ph]),
+  ]
     .map((p) => `${p.name}@${p.version}`)
     .join(" ");
   return { system, hash, versions };
@@ -101,6 +112,11 @@ export function renderTurnContext(state: CoachingState, opts: { level: Guardrail
   if (opts.level === "L2")
     lines.push(
       `- Snippets: ${state.attempts.length ? "allowed (the student has made an attempt), at most 8 lines" : "not yet; the student hasn't made an attempt"}`,
+    );
+  const mayExplain = state.phase === "explain" || state.phase === "reflect";
+  if (state.studentHypothesis === null && !mayExplain && !(opts.escapeHatch || state.escapeHatch))
+    lines.push(
+      "- If they're describing a problem: they haven't guessed the cause yet, so don't explain the cause, or how the part of the system behind it works, in this reply, even if you've found it in their code. Ask about the symptom and end by asking what they think is going on.",
     );
   if (opts.escapeHatch || state.escapeHatch) {
     const asked = state.hypothesisPrompts >= 1 || state.studentHypothesis !== null;

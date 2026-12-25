@@ -1,6 +1,6 @@
 import type { BudgetMeter } from "./budget.js";
 import type { GuardHooks, StreamGuard, Violation } from "./guard.js";
-import { PASSTHROUGH_GUARD } from "./guard.js";
+import { PASSTHROUGH_GUARD, retryNote } from "./guard.js";
 import type { ChatProvider, ChatRequest, Effort, ProviderError, StopReason, SystemBlock } from "./provider.js";
 import type { Session } from "./session-store.js";
 import type { ToolContext, ToolRegistry } from "./tools/registry.js";
@@ -132,7 +132,9 @@ export class Agent {
       await this.opts.session?.append({ type: "event", name: "guard_violation", data: attempt.violations });
       yield { type: "notice", kind: "rewording", message: "Let me put that as a hint instead…" };
       if (attemptNo === 0) {
-        pending.push(systemText(this.guard.correctiveNote(attempt.violations), "corrective_note"));
+        pending.push(
+          systemText(retryNote(attempt.shownText, this.guard.correctiveNote(attempt.violations)), "corrective_note"),
+        );
         continue;
       }
       // Two failures: rewrite the draft into hint form with a cheap model.

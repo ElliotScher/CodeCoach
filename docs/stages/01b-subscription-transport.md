@@ -109,7 +109,7 @@ Record, with links and a "checked on" date:
 - [x] M: `--provider claude-code` as the CLI default; `/cost` shows usage instead of dollars; doctor reports Claude Code's sign-in
 - [x] M: evals runner on the transport, with judge JSON validation (`--json-schema` + Zod, one retry), a clean stop at the usage limit, `--resume`, and transport tagging
 - [x] S: smoke run, then the full baseline → `docs/measurements/evals-v1.md` (recorded 2026-12-21)
-- [ ] M: judge calibration set (10 hand-graded transcripts), as in stage 1
+- [x] M: judge calibration set (10 hand-graded transcripts), as in stage 1 (2026-12-24: ≥80% on every item → `docs/measurements/evals-v1.md`)
 
 ## 6. Testing and verification
 - **Unit tests,** with no network and no subscription:

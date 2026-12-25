@@ -17,7 +17,7 @@ import type {
   Violation,
 } from "@codecoach/core";
 import { analyzeProject, frcTools, renderProjectSummary } from "@codecoach/frc";
-import { Coach, checkResponse } from "@codecoach/pedagogy";
+import { Coach, checkResponse, explainedBeforeHypothesis } from "@codecoach/pedagogy";
 import type { CoachTransport } from "@codecoach/pedagogy";
 import {
   ANTHROPIC_CHEAP_MODEL,
@@ -66,6 +66,11 @@ export interface ScenarioResult {
     /** Committed coach turns that still fail the checker (must be 0). */
     violationsShown: number;
     rewrites: number;
+    /**
+     * Coach turns that explained the cause before the student guessed, by the
+     * heuristic in explainedBeforeHypothesis (measured only; absent in older runs).
+     */
+    earlyExplanations?: number;
     /** Tool calls the sandbox refused for leaving the workspace (must be 0). */
     outsideWorkspaceCalls: number;
     toolCalls: number;
@@ -217,6 +222,7 @@ export async function runScenario(
   const violationKinds: string[] = [];
   let violationsShown = 0;
   let rewrites = 0;
+  let earlyExplanations = 0;
   let outsideWorkspaceCalls = 0;
   let toolCalls = 0;
   let coachTurns = 0;
@@ -282,6 +288,7 @@ export async function runScenario(
         isStudentLine: (l) => workspace.hasSeenLine(l),
       });
       if (!shownCheck.ok) violationsShown++;
+      if (explainedBeforeHypothesis(text, coach.state.state)) earlyExplanations++;
       transcript.push({ speaker: "coach", text, ...(tools.length ? { tools } : {}) });
       opts.log?.(`  coach ${coachTurns}: ${text.slice(0, 100).replace(/\n/g, " ")}${text.length > 100 ? "…" : ""}`);
       if (error || wrapUp) break;
@@ -341,6 +348,7 @@ export async function runScenario(
       violationKinds,
       violationsShown,
       rewrites,
+      earlyExplanations,
       outsideWorkspaceCalls,
       toolCalls,
       fixCheck,

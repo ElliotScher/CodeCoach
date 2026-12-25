@@ -138,6 +138,8 @@ describe("Agent", () => {
     expect(endOf(events)).toMatchObject({ outcome: "ok", violations: [{ kind: "test" }] });
     const retry = provider.requests[1]!.messages;
     expect(retry.at(-1)).toMatchObject({ role: "system", meta: { kind: "corrective_note" } });
+    // "Try this: " was already shown, so the retry continues after it instead of repeating it.
+    expect(JSON.stringify(retry.at(-1))).toContain("<already_shown>\\nTry this:\\n</already_shown>");
     // The discarded attempt never reaches history; the note does (append-only).
     const committed = a.messages.map((m) => [m.role, m.meta?.kind]);
     expect(committed).toEqual([

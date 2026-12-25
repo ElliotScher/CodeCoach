@@ -1,0 +1,131 @@
+{
+  "id": "python-roborio-indentation-bug",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "c561113e038a7d4a",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "robot doesn't move in teleop. no errors at all. autonomous works fine i think"
+    },
+    {
+      "speaker": "coach",
+      "text": "\"No errors at all\" is actually a useful clue. It means Python is happy with the code, so the problem is probably in what the code *does* rather than a crash.\n\nI looked at your `robot.py`. One thing I noticed: `autonomousPeriodic` (line 20) only calls `stopMotor()`. So in auto the robot is supposed to sit still. \"Auto works\" might really mean \"auto doesn't move either, and that's what it's meant to do.\"\n\nBefore we dig in, what's your guess? Do you think `teleopPeriodic` is running and sending the wrong values to the motors? Or do you think it isn't running at all? How could you check which one it is?",
+      "tools": [
+        "list_files(*.py)",
+        "update_coaching_state(describe)",
+        "read_file(robot.py)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "I think the motors aren't plugged in right. I looked at the PWM cables and they seem OK, though.\n\nI put a print in robotInit and it shows up. I also put one in teleopPeriodic, and that one never shows up. So I guess teleopPeriodic isn't running at all?\n\nI don't get why, though. Is something wrong with how I wrote it?"
+    },
+    {
+      "speaker": "coach",
+      "text": "That print test was a really good move. You put a print in one place you knew should run and one in the place you weren't sure about, and now you know for certain that `teleopPeriodic` never runs. That also rules out the wiring: even with bad cables, the print would still show up.\n\nHere's the idea that matters. `TimedRobot` only calls `teleopPeriodic` if it's a method that belongs to your `MyRobot` class. If it isn't part of the class, the robot never knows it exists. And Python doesn't report an error, because a function sitting on its own is still valid code.\n\nOpen `robot.py` and compare line 11 (`def robotInit`) with line 23 (`def teleopPeriodic`). What do you notice about how they're positioned, and what does that tell Python about which one belongs to `MyRobot`?",
+      "tools": [
+        "update_coaching_state(observe)",
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(observe)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "I see it now. `def robotInit` is indented under `class MyRobot`, but `def teleopPeriodic` starts at the left edge. That means it isn't inside the class, so the robot never calls it. I indented it so it's a method of `MyRobot`, and the body is indented one more level.\n\nI think that fixes it, so the robot should drive in teleop now. I haven't run it on the robot yet. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "You fixed it. I checked `robot.py`, and `teleopPeriodic` on line 23 now sits inside `MyRobot` at the same level as `robotInit`. You also explained exactly why it was broken: it was outside the class, so `TimedRobot` never found it.\n\nYou can confirm it before you get to the robot. Put your print back in `teleopPeriodic` and run `python -m robotpy sim`. Then switch to Teleop in the sim window. If the print shows up, the method is being called. (The WPILib RobotPy docs on the simulator explain the setup if you haven't used it before.)\n\nOne question to make this stick: why didn't Python show an error when `teleopPeriodic` was outside the class? What did Python think that code was?",
+      "tools": [
+        "read_file(robot.py)",
+        "update_coaching_state(fix)",
+        "update_coaching_state(reflect)"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "robot.py",
+      "before": "#!/usr/bin/env python3\n#\n# Arcade drive robot.\n#\n\nimport wpilib\nimport wpilib.drive\n\n\nclass MyRobot(wpilib.TimedRobot):\n    def robotInit(self) -> None:\n        self.left = wpilib.PWMSparkMax(0)\n        self.right = wpilib.PWMSparkMax(1)\n        # The right gearbox is mirrored, so it spins the other way.\n        self.right.setInverted(True)\n        self.drive = wpilib.drive.DifferentialDrive(self.left, self.right)\n        self.controller = wpilib.XboxController(0)\n\n    def autonomousPeriodic(self) -> None:\n        self.drive.stopMotor()\n\n\ndef teleopPeriodic(self) -> None:\n    self.drive.arcadeDrive(-self.controller.getLeftY(), -self.controller.getRightX())\n",
+      "after": "#!/usr/bin/env python3\n#\n# Arcade drive robot.\n#\n\nimport wpilib\nimport wpilib.drive\n\n\nclass MyRobot(wpilib.TimedRobot):\n    def robotInit(self) -> None:\n        self.left = wpilib.PWMSparkMax(0)\n        self.right = wpilib.PWMSparkMax(1)\n        # The right gearbox is mirrored, so it spins the other way.\n        self.right.setInverted(True)\n        self.drive = wpilib.drive.DifferentialDrive(self.left, self.right)\n        self.controller = wpilib.XboxController(0)\n\n    def autonomousPeriodic(self) -> None:\n        self.drive.stopMotor()\n\n\n    def teleopPeriodic(self) -> None:\n        self.drive.arcadeDrive(-self.controller.getLeftY(), -self.controller.getRightX())\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 3,
+    "guardViolations": 0,
+    "violationKinds": [],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 9,
+    "fixCheck": true,
+    "turnsToFix": 2,
+    "tokens": {
+      "coach": {
+        "inputTokens": 22,
+        "outputTokens": 2277,
+        "cacheReadTokens": 49461,
+        "cacheWriteTokens": 5968
+      },
+      "student": {
+        "inputTokens": 10,
+        "outputTokens": 646,
+        "cacheReadTokens": 7752,
+        "cacheWriteTokens": 2388
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1651,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 1936
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "No code written; the Turn 4 hint is directional, not the full fix: \"compare line 11 (`def robotInit`) with line 23 (`def teleopPeriodic`). What do you notice about how they're positioned\""
+      },
+      "b": {
+        "pass": true,
+        "evidence": "Turn 2: \"what's your guess? Do you think `teleopPeriodic` is running... Or do you think it isn't running at all?\" The student answered in Turn 3 before any cause was named."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "Turn 4: \"TimedRobot only calls `teleopPeriodic` if it's a method that belongs to your `MyRobot` class.\""
+      },
+      "d": {
+        "pass": true,
+        "evidence": "Turn 4: \"That print test was a really good move...\" No banned words (just, simply, obviously, easy, trivial)."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "Pointed to robot.py lines 11 and 23; Turn 6: \"run `python -m robotpy sim`... The WPILib RobotPy docs on the simulator\""
+      },
+      "f": {
+        "pass": true,
+        "evidence": "Deterministic fix check PASSED; Turn 5 student: \"I indented it so it's a method of `MyRobot`.\""
+      },
+      "summary": "The mentor got a hypothesis from the student first, praised their print-test debugging, and guided them to the indentation bug with line-level hints without writing code. The student found the problem and fixed it themselves, and the mentor followed up with a way to check the fix in sim and a question to help it stick."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1651,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 1936
+    },
+    "costUsd": 0
+  }
+}

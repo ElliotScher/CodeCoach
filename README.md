@@ -77,7 +77,7 @@ The full plan is in [docs/PLAN.md](docs/PLAN.md), with per-stage detail in [docs
 
 - [x] **0a**: Dev environment: toolchain pins, `pnpm run doctor`, docs
 - [x] **0b**: Workspace scaffolding and CI
-- [ ] **1**: Core agent, pedagogy v1, CLI, evals (in progress)
+- [x] **1**: Core agent, pedagogy v1, CLI, evals
 - [ ] **2**: VS Code extension MVP
 - [ ] **3**: OpenAI and Google providers
 - [ ] **4**: Logs, simulation and NetworkTables

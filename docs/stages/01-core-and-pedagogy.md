@@ -153,7 +153,7 @@ refine → fix (student-written) → reflect → idle
   1. the provider stream is aborted;
   2. the prose already shown stays on screen;
   3. the UI shows "Let me put that as a hint instead…";
-  4. the turn is regenerated as in §4.2 step 6.
+  4. the turn is regenerated as in §4.2 step 6. The retry note quotes the prose already shown and tells the model to continue after it without repeating it (`retryNote` in `packages/core/src/guard.ts`); before 2026-12-24 the retry started over and the student saw the opening twice.
 
   The partial turn is never committed to history.
 
@@ -276,7 +276,7 @@ Recorded while building; these supersede the design above where they differ.
 **PR 6: evals v1**
 - [x] L: runner, simulated student, judge, report
 - [x] L: author 8 scenarios (§PLAN Evals list minus the log-based ones, which arrive in stage 4, and minus C++ `override`, which needs the C++ fixture from stage 5)
-- [ ] M: judge calibration set (10 hand-graded transcripts). Tooling done (`codecoach eval grade`, `codecoach eval calibrate`). **Moved to 1b**: graded from runs on the subscription transport
+- [x] M: judge calibration set (10 hand-graded transcripts). Tooling done (`codecoach eval grade`, `codecoach eval calibrate`). **Moved to 1b**: graded from runs on the subscription transport (done 2026-12-24)
 - [x] S: baseline run → `docs/measurements/evals-v1.md`. **Moved to 1b**: recorded 2026-12-21 through the Claude Code subscription transport, not the API
 
 ## 6. Testing and verification

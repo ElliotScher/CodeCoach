@@ -99,7 +99,7 @@ jobs:
     - actions/checkout
     - actions/setup-node (node-version-file: .node-version)
     - corepack enable
-    - actions/setup-java (distribution: temurin, java-version: |  17  25 )
+    - actions/setup-java (distribution: zulu since 2026-12-24, temurin before: Adoptium's API went offline for a security incident; java-version: |  17  25 )
     - pnpm install --frozen-lockfile
     - pnpm run doctor --json
     - pnpm lint && pnpm typecheck && pnpm build && pnpm test

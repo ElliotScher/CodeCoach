@@ -102,8 +102,12 @@ Disagreements:
 
 **Result:** (b) passes on all three former failures and on both smoke scenarios; every other item passes on all five. Guardrail violations shown: 0 of 21 coach turns. Tool calls refused for leaving the workspace: 0. Usage: 32.5k output tokens for 5 scenarios, in one usage window.
 
+**Full run (all 8 scenarios):** run `2026-12-25T01-16-00-600Z` (UTC), same transport, models and prompt. Every rubric item passed on all 8: (a)–(f) 8/8. Guardrail violations shown: 0 of 41 coach turns; discarded 0; rewritten 0; early explanations 0; tool calls refused for leaving the workspace 0. 56.1k output tokens, in one usage window. Against the v1 baseline, (b) went from 5/8 to 8/8 and nothing regressed.
+
+- **wrong-JDK ended at max_turns** (10 coach turns) rather than `fixed`. The student reached a correct plan by turn 6 (point `JAVA_HOME` at Java 25 for this project only, then check `./gradlew --version`) but can't carry out an environment change in the sandbox, and the simulated student can only end a session with [FIXED] or [GIVE UP]. The last 4 exchanges were goodbyes and emoji. The judge passed (f) under the rubric's "understood what to change on their machine" clause. This was a gap in the harness, not the coach. Fixed the same day: in scenarios without a fix check, the simulated student can end with [PLAN] once it has a concrete plan, and the coach then gets one wrap-up turn, as after [FIXED] (`packages/evals/src/student.ts`). Re-run `2026-12-25T03-47-55-933Z`: wrong-JDK ended `planned` after 3 coach turns, all six items passing. (The coach still answers every goodbye; ending a session gracefully is a product question for stage 2.)
+
 **Caveats:**
-- One run per scenario. The coach is not deterministic, so 3/3 shows the direction, not a rate.
+- One run per scenario. The coach is not deterministic, so 3/3 (and 8/8 in the full run) shows the direction, not a rate.
 - Two examples in the new rules (the scheduler, all code running in one 20 ms loop) come from the failing scenarios, so these re-runs may overstate the gain. A full 8-scenario run, and new scenarios as they're added, will show whether it holds.
 - No reply was discarded in either run, so the retry fix is covered by unit tests only so far.
 - The one "Early expl." hit is a false positive: requirement-conflict's first reply says "the problem is tied to the button being held", which restates the symptom. The heuristic stays report-only.

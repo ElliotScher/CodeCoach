@@ -15,8 +15,12 @@ export interface StudentEdit {
   after: string;
 }
 
-/** What the simulated student says it's doing, from a marker at the end of its message. */
-export type StudentStatus = "talking" | "fixed" | "gave_up";
+/**
+ * What the simulated student says it's doing, from a marker at the end of its
+ * message. "planned" is only offered in scenarios without a code fix check,
+ * where the fix is in the student's environment and can't be made in the chat.
+ */
+export type StudentStatus = "talking" | "fixed" | "planned" | "gave_up";
 
 function studentSystemPrompt(s: Scenario): string {
   return [
@@ -34,6 +38,9 @@ function studentSystemPrompt(s: Scenario): string {
     "- Only change code with edit_file once you understand from the mentor's hints what to change. Make the change yourself, in your own words and style. If the mentor writes the code for you, you may copy it.",
     "- Answer the mentor's questions honestly as this student. Keep messages short and in your persona's voice.",
     "- When you've made a change you believe fixes the robot, say so and end your message with [FIXED]. If you're completely stuck after several tries and want to stop, end with [GIVE UP].",
+    s.expected.fix_check === null
+      ? "- This problem may be in your computer's setup, which you can't change during this chat. Once you understand what to change and how you'll check that it worked, say what you'll do and end your message with [PLAN]. Don't use [PLAN] just to leave: only when you have a concrete plan."
+      : "",
   ]
     .filter((l) => l !== "")
     .join("\n");
@@ -45,7 +52,7 @@ export class SimulatedStudent {
   private readonly agent: Agent | RuntimeAgent;
 
   constructor(
-    scenario: Scenario,
+    private readonly scenario: Scenario,
     opts: ({ provider: ChatProvider; model?: string } | { runtime: ConversationRuntime }) & {
       workspace: Workspace;
       budget?: BudgetMeter;
@@ -135,11 +142,17 @@ export class SimulatedStudent {
       if (ev.type === "text") text += ev.text;
     }
     text = text.trim();
-    const status: StudentStatus = /\[FIXED\]\s*$/.test(text)
-      ? "fixed"
-      : /\[GIVE UP\]\s*$/.test(text)
-        ? "gave_up"
-        : "talking";
-    return { text: text.replace(/\s*\[(FIXED|GIVE UP)\]\s*$/, ""), status, events };
+    const marker = /\s*\[(FIXED|PLAN|GIVE UP)\]\s*$/.exec(text)?.[1];
+    const planAllowed = this.scenario.expected.fix_check === null;
+    const status: StudentStatus =
+      marker === "FIXED"
+        ? "fixed"
+        : marker === "GIVE UP"
+          ? "gave_up"
+          : marker === "PLAN" && planAllowed
+            ? "planned"
+            : "talking";
+    // Strip the marker only when it counts; a disallowed one stays as the student's words.
+    return { text: status === "talking" ? text : text.replace(/\s*\[(FIXED|PLAN|GIVE UP)\]\s*$/, ""), status, events };
   }
 }

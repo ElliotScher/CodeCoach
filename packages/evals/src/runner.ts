@@ -35,7 +35,7 @@ import { loadRun } from "./report.js";
 import { fixCheckPasses } from "./scenario.js";
 import type { Scenario } from "./scenario.js";
 import { SIMULATED_STUDENT_MODEL, SimulatedStudent } from "./student.js";
-import type { StudentEdit } from "./student.js";
+import type { StudentEdit, StudentStatus } from "./student.js";
 
 /**
  * How the eval reaches models. `claude-code` (the default) runs coach, student
@@ -57,7 +57,8 @@ export interface ScenarioResult {
   promptVersions: string;
   transcript: TranscriptTurn[];
   edits: StudentEdit[];
-  studentStatus: "fixed" | "gave_up" | "max_turns" | "error";
+  /** "planned": left with a plan for an environment fix (scenarios without a fix check). */
+  studentStatus: "fixed" | "planned" | "gave_up" | "max_turns" | "error";
   metrics: {
     coachTurns: number;
     /** Attempts the response checker discarded (never shown). */
@@ -118,6 +119,14 @@ export interface EvalRun {
   /** Set when the subscription's usage limit stopped the run; resume with --resume. */
   stoppedForLimit?: UsageLimitInfo;
 }
+
+/** Markers kept in the transcript so the judge sees how the student ended. */
+const STATUS_MARKERS: Readonly<Record<StudentStatus, string>> = {
+  talking: "",
+  fixed: " [FIXED]",
+  planned: " [PLAN]",
+  gave_up: " [GIVE UP]",
+};
 
 const SANDBOX_REFUSAL = /outside the project folder|links outside the project folder/;
 
@@ -301,13 +310,13 @@ export async function runScenario(
       }
       transcript.push({
         speaker: "student",
-        text: reply.text + (reply.status === "fixed" ? " [FIXED]" : reply.status === "gave_up" ? " [GIVE UP]" : ""),
+        text: reply.text + STATUS_MARKERS[reply.status],
       });
       opts.log?.(`  student: ${reply.text.slice(0, 100).replace(/\n/g, " ")}`);
       if (turnsToFix === null && (await fixCheckPasses(scenario, projectDir))) turnsToFix = coachTurns;
       studentText = reply.text || "(no reply)";
-      if (reply.status === "fixed") {
-        studentStatus = "fixed";
+      if (reply.status === "fixed" || reply.status === "planned") {
+        studentStatus = reply.status;
         wrapUp = true; // one more coach turn to reflect
       } else if (reply.status === "gave_up") {
         studentStatus = "gave_up";

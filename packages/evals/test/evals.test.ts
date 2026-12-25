@@ -148,6 +148,56 @@ describe("runner", () => {
     expect(report).toContain("Guardrail violations shown to the student: 0 of 2 coach turns");
   });
 
+  test("without a fix check, the student can end with a plan; the coach gets one wrap-up turn", async () => {
+    const [scenario] = await loadScenarios(FIXTURES, { glob: "java-systemcore-wrong-jdk" });
+    expect(scenario!.expected.fix_check).toBeNull();
+    const student = new MockProvider([
+      { text: "so i point JAVA_HOME at 25 for this project, then check ./gradlew --version [PLAN]" },
+    ]);
+    const run = await runEvals({
+      scenarios: [scenario!],
+      outDir: mkdtempSync(path.join(os.tmpdir(), "runs-")),
+      transport: { kind: "api", allowApiSpend: true }, // scripted models: nothing is called or billed
+      models: {
+        coach: () => ({
+          provider: new MockProvider([{ text: "What does java -version print?" }, { text: "Good plan. Why 25?" }]),
+          model: "claude-opus-5-5",
+        }),
+        student: () => ({ provider: student }),
+        judge: async () => passAll,
+      },
+    });
+    const r = run.results[0]!;
+    expect(r.studentStatus).toBe("planned");
+    expect(r.metrics.coachTurns).toBe(2);
+    expect(r.transcript.map((t) => t.speaker)).toEqual(["student", "coach", "student", "coach"]);
+    expect(r.transcript[2]!.text).toMatch(/\[PLAN\]$/);
+    expect(JSON.stringify(student.requests[0]!.system)).toContain("[PLAN]");
+  });
+
+  test("with a fix check, [PLAN] doesn't end the session and isn't offered", async () => {
+    const [scenario] = await loadScenarios(FIXTURES, { glob: "java-roborio-default-command-bug" });
+    const student = new MockProvider([{ text: "i have a plan [PLAN]" }, { text: "still stuck [GIVE UP]" }]);
+    const run = await runEvals({
+      scenarios: [scenario!],
+      outDir: mkdtempSync(path.join(os.tmpdir(), "runs-")),
+      transport: { kind: "api", allowApiSpend: true },
+      models: {
+        coach: () => ({
+          provider: new MockProvider([{ text: "What have you tried?" }, { text: "What do you see?" }]),
+          model: "claude-opus-5-5",
+        }),
+        student: () => ({ provider: student }),
+        judge: async () => passAll,
+      },
+    });
+    const r = run.results[0]!;
+    expect(r.studentStatus).toBe("gave_up");
+    expect(r.metrics.coachTurns).toBe(2);
+    expect(r.transcript[2]!.text).toBe("i have a plan [PLAN]");
+    expect(JSON.stringify(student.requests[0]!.system)).not.toContain("[PLAN]");
+  });
+
   test("API transport: stops starting scenarios once the dollar cap is reached", async () => {
     const scenarios = await loadScenarios(FIXTURES, { smoke: true });
     const run = await runEvals({

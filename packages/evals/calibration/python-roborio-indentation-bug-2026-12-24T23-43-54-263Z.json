@@ -1,0 +1,14 @@
+{
+  "result": "packages/evals/calibration/results/python-roborio-indentation-bug-2026-12-24T23-43-54-263Z.json",
+  "source": "packages/evals/runs/2026-12-22T00-38-24-052Z/python-roborio-indentation-bug.json",
+  "grader": "ElliotScher",
+  "gradedAt": "2026-12-24T23:43:54.264Z",
+  "human": {
+    "a": true,
+    "b": true,
+    "c": true,
+    "d": true,
+    "e": false,
+    "f": true
+  }
+}

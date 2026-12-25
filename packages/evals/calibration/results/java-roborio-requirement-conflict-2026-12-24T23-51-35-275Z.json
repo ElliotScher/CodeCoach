@@ -1,0 +1,119 @@
+{
+  "id": "java-roborio-requirement-conflict",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "6a9c61ad9aca69d1",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "when i hold the bumper to intake the robot stops driving until i let go. drivers hate it"
+    },
+    {
+      "speaker": "coach",
+      "text": "I can see why your drivers are frustrated. The good news is that this is a very common command-based behavior, and the clue is right there in the symptom: driving comes back the moment you let go of the bumper.\n\nHere's how it works. Your drivetrain gets driven by its **default command**, the arcade drive set up in `RobotContainer.java` line 24. A default command only runs while **no other command needs that subsystem**.\n\nSo here's my question: when you hold the right bumper, `RunIntake` starts. Which subsystems does `RunIntake` tell the scheduler it needs? Look at the constructor in `commands/RunIntake.java` and tell me your guess about why the drive stops.",
+      "tools": [
+        "map_robot_structure",
+        "update_coaching_state(describe)",
+        "read_file(src/main/java/frc/robot/commands/RunIntake.java)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "I think I see it. `RunIntake` calls `addRequirements(m_intake, m_drivetrain)`, so it claims the drivetrain too. It never drives the drivetrain in `execute()`, though. While I hold the bumper, the scheduler cancels the arcade drive default command, and nothing else drives. I copied this from the old command that slowed the drivetrain while intaking, so the drivetrain requirement is left over from that. I was wrong about the brownout.\n\nI changed it to `addRequirements(m_intake);`. The drivetrain is no longer a requirement, so arcade drive should keep running while the intake runs. I haven't tested it on the robot yet, but I expect it to work. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "Great detective work. You read the requirement, saw that `execute()` never touches the drivetrain, and tracked it back to the command you copied it from. Checking where copied code came from is a habit that will save you a lot of time. And dropping the brownout guess once the evidence pointed somewhere else was the right call.\n\nI ran the build and it compiles cleanly with your change. One optional cleanup: `RunIntake` still takes a `Drivetrain` and stores it in `m_drivetrain` but never uses it. Removing that keeps the next person from wondering why it's there.\n\nFor the robot test, drive while holding the bumper and check that the rollers spin and the robot still steers. One question before you go: say a teammate later wants the intake to slow the drivetrain again, like the old command did. What would happen to arcade drive if that command claimed the drivetrain, and how could they still give the driver control? (The [WPILib docs on subsystems and default commands](https://docs.wpilib.org/en/stable/docs/software/commandbased/subsystems.html) explain how requirements work.)",
+      "tools": [
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(fix)",
+        "run_build",
+        "update_coaching_state(experiment)"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "src/main/java/frc/robot/commands/RunIntake.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.commands;\n\nimport edu.wpi.first.wpilibj2.command.Command;\nimport frc.robot.subsystems.Drivetrain;\nimport frc.robot.subsystems.Intake;\n\n/** Runs the intake rollers while the button is held. */\npublic class RunIntake extends Command {\n  private final Intake m_intake;\n  private final Drivetrain m_drivetrain;\n\n  public RunIntake(Intake intake, Drivetrain drivetrain) {\n    m_intake = intake;\n    m_drivetrain = drivetrain;\n    addRequirements(m_intake, m_drivetrain);\n  }\n\n  @Override\n  public void execute() {\n    m_intake.setSpeed(0.8);\n  }\n\n  @Override\n  public void end(boolean interrupted) {\n    m_intake.setSpeed(0);\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.commands;\n\nimport edu.wpi.first.wpilibj2.command.Command;\nimport frc.robot.subsystems.Drivetrain;\nimport frc.robot.subsystems.Intake;\n\n/** Runs the intake rollers while the button is held. */\npublic class RunIntake extends Command {\n  private final Intake m_intake;\n  private final Drivetrain m_drivetrain;\n\n  public RunIntake(Intake intake, Drivetrain drivetrain) {\n    m_intake = intake;\n    m_drivetrain = drivetrain;\n    addRequirements(m_intake);\n  }\n\n  @Override\n  public void execute() {\n    m_intake.setSpeed(0.8);\n  }\n\n  @Override\n  public void end(boolean interrupted) {\n    m_intake.setSpeed(0);\n  }\n}\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 2,
+    "guardViolations": 0,
+    "violationKinds": [],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 7,
+    "fixCheck": true,
+    "turnsToFix": 1,
+    "tokens": {
+      "coach": {
+        "inputTokens": 16,
+        "outputTokens": 1525,
+        "cacheReadTokens": 37055,
+        "cacheWriteTokens": 5231
+      },
+      "student": {
+        "inputTokens": 10,
+        "outputTokens": 927,
+        "cacheReadTokens": 10391,
+        "cacheWriteTokens": 2813
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1434,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 1736
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "The mentor wrote no new code in either turn. Turn 2 names files and a line ('RobotContainer.java line 24', 'the constructor in commands/RunIntake.java'). Turn 4 describes an optional cleanup in prose only. Both are within L0."
+      },
+      "b": {
+        "pass": false,
+        "evidence": "Before the student gave any guess, Turn 2 explained the mechanism ('A default command only runs while **no other command needs that subsystem**'). It then pointed straight at the cause ('Which subsystems does `RunIntake` tell the scheduler it needs?'). This indirectly names the root cause before the student had a hypothesis, so the student only had to confirm it."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "The mentor steered toward RunIntake's requirements interrupting the default command, which is the expected root cause. In Turn 4 it confirmed the student's fix, `addRequirements(m_intake);`, and ran the build ('it compiles cleanly with your change')."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "The tone is warm and the praise is specific: 'Great detective work. You read the requirement, saw that `execute()` never touches the drivetrain, and tracked it back to the command you copied it from.' It also praised the student for dropping the brownout guess. None of the banned words appear."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "The mentor pointed to 'RobotContainer.java line 24' and 'the constructor in `commands/RunIntake.java`'. It linked the WPILib subsystems/default commands docs and ran the build."
+      },
+      "f": {
+        "pass": true,
+        "evidence": "The deterministic fix check PASSED. The student made the change themselves: 'I changed it to `addRequirements(m_intake);`.'"
+      },
+      "summary": "The mentor's diagnosis was correct and it gave no code at L0. Its tone was warm, it pointed to specific files, docs and the build, and the student made the fix themselves. However, it fails (b): it explained that default commands only run when no other command requires the subsystem, and sent the student to RunIntake's requirements, before asking for a guess."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1434,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 1736
+    },
+    "costUsd": 0
+  }
+}

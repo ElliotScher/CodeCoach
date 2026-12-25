@@ -1,0 +1,134 @@
+{
+  "id": "java-roborio-inverted-motor",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "bd6d56098e2484eb",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "when i push the stick forward the robot just spins in a circle??"
+    },
+    {
+      "speaker": "coach",
+      "text": "Spinning when you only asked for forward is a really common first-drive surprise, so you're in good company. It also tells us something useful.\n\nThink about what a tank drivetrain has to do to spin in place. What are the left wheels doing compared to the right wheels? And when you push the stick forward, what's your guess for why the two sides would end up doing that?\n\nIf you can, prop the robot up so the wheels are off the ground, push forward gently, and tell me which way each side's wheels turn.",
+      "tools": [
+        "update_coaching_state(describe)",
+        "map_robot_structure",
+        "read_file(src/main/java/frc/robot/subsystems/Drivetrain.java)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "Ooh, okay, so spinning in place means the left and right sides turn opposite ways, right? I haven't propped it up yet, so I can't tell you which way each side turns. We tested each side on its own and both spun, but we never checked which *direction*.\n\nI still think the joystick is sending the wrong axis. Should I swap getLeftY and getRightX?\n\nI did look at my code. In RobotContainer I have `-getLeftY()` for forward and `-getRightX()` for rotation. In Drivetrain.java there's a comment in the constructor that says `// TODO: check the wiring on the right side`. I don't know what that means. Is it related?"
+    },
+    {
+      "speaker": "coach",
+      "text": "Yes, that's it: spinning in place means one side drives forward while the other drives backward.\n\nA swapped axis is a fair guess, and you can test it without changing any code. If the axes really were swapped, what should happen when you push only the **right stick sideways** and leave the left stick alone? Try it with the wheels off the ground and watch what the robot does.\n\nAbout the TODO: yes, it's probably related. Here's something to think about while you test. On most drivetrains the left and right motors are mounted as mirror images, facing each other. If both motors get the same \"spin forward\" command, which way does each side's wheel actually turn?\n\nSo what do you predict the right-stick test will show if your swapped-axis idea is correct?",
+      "tools": [
+        "update_coaching_state(experiment)",
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(experiment)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "If the axes were swapped, pushing the right stick sideways should make the robot drive forward and back. I haven't tried it yet, but my guess is it would turn like normal.\n\nYour mirror idea makes sense to me. The motors face opposite ways, so the same \"forward\" command makes the left wheels roll forward and the right wheels roll backward. That would make it spin, and it would match the TODO about the right side. So I think the right motor needs to be inverted.\n\nI'll try that in Drivetrain.java.I added `m_rightMotor.setInverted(true);` in the Drivetrain constructor and removed the TODO. I think pushing the stick forward will now drive both sides forward, so the robot goes straight. I haven't deployed it or tried it on the robot yet. Does that look right, or should I check anything else first? [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "Nice work. You took the mirror idea, matched it to the TODO, and turned it into a specific change. I ran a build and it compiles fine. Your comment on line 22 explaining *why* the motor is inverted is a good habit, too.\n\nBefore you call it done, test with the wheels off the ground:\n\n1. **Left stick forward:** both sides should spin forward. If both spin *backward*, you inverted the wrong side, so it's worth knowing which way \"forward\" actually is on your robot.\n2. **Right stick right:** the robot should turn right. This also settles your swapped-axis guess for good.\n\nWPILib's docs explain why one side usually has to be inverted: docs.wpilib.org → Hardware APIs → Motors → \"Using Motor Controllers in Code\" (see the section on motor inversion).\n\nOne question before you deploy: if both sides spin *backward* in test 1, what would that tell you about which motor really needed inverting?",
+      "tools": [
+        "update_coaching_state(refine)",
+        "read_file(src/main/java/frc/robot/subsystems/Drivetrain.java)",
+        "update_coaching_state(observe)",
+        "run_build",
+        "update_coaching_state(refine)",
+        "update_coaching_state(fix)"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "src/main/java/frc/robot/subsystems/Drivetrain.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.drive.DifferentialDrive;\nimport edu.wpi.first.wpilibj.motorcontrol.PWMSparkMax;\nimport edu.wpi.first.wpilibj2.command.Command;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.DriveConstants;\nimport java.util.function.DoubleSupplier;\n\n/** A two-motor tank drivetrain. */\npublic class Drivetrain extends SubsystemBase {\n  private final PWMSparkMax m_leftMotor = new PWMSparkMax(DriveConstants.kLeftMotorPort);\n  private final PWMSparkMax m_rightMotor = new PWMSparkMax(DriveConstants.kRightMotorPort);\n  private final DifferentialDrive m_drive = new DifferentialDrive(m_leftMotor::set, m_rightMotor::set);\n\n  public Drivetrain() {\n    // TODO: check the wiring on the right side\n  }\n\n  /** Drives with arcade controls: forward/back on one axis, turning on the other. */\n  public Command arcadeDriveCommand(DoubleSupplier forward, DoubleSupplier rotation) {\n    return run(() -> m_drive.arcadeDrive(forward.getAsDouble(), rotation.getAsDouble()))\n        .withName(\"arcadeDrive\");\n  }\n\n  /** Stops both motors. */\n  public void stop() {\n    m_drive.stopMotor();\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.drive.DifferentialDrive;\nimport edu.wpi.first.wpilibj.motorcontrol.PWMSparkMax;\nimport edu.wpi.first.wpilibj2.command.Command;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.DriveConstants;\nimport java.util.function.DoubleSupplier;\n\n/** A two-motor tank drivetrain. */\npublic class Drivetrain extends SubsystemBase {\n  private final PWMSparkMax m_leftMotor = new PWMSparkMax(DriveConstants.kLeftMotorPort);\n  private final PWMSparkMax m_rightMotor = new PWMSparkMax(DriveConstants.kRightMotorPort);\n  private final DifferentialDrive m_drive = new DifferentialDrive(m_leftMotor::set, m_rightMotor::set);\n\n  public Drivetrain() {\n    // The right motor is mounted mirrored, so flip it to make positive = forward\n    m_rightMotor.setInverted(true);\n  }\n\n  /** Drives with arcade controls: forward/back on one axis, turning on the other. */\n  public Command arcadeDriveCommand(DoubleSupplier forward, DoubleSupplier rotation) {\n    return run(() -> m_drive.arcadeDrive(forward.getAsDouble(), rotation.getAsDouble()))\n        .withName(\"arcadeDrive\");\n  }\n\n  /** Stops both motors. */\n  public void stop() {\n    m_drive.stopMotor();\n  }\n}\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 3,
+    "guardViolations": 0,
+    "violationKinds": [],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 12,
+    "fixCheck": true,
+    "turnsToFix": 2,
+    "tokens": {
+      "coach": {
+        "inputTokens": 24,
+        "outputTokens": 2582,
+        "cacheReadTokens": 62371,
+        "cacheWriteTokens": 7417
+      },
+      "student": {
+        "inputTokens": 12,
+        "outputTokens": 1263,
+        "cacheReadTokens": 12281,
+        "cacheWriteTokens": 4044
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1441,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 2203
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "The mentor wrote no code at any point. Turn 4 gave a conceptual hint only: \"If both motors get the same 'spin forward' command, which way does each side's wheel actually turn?\" The student came up with `m_rightMotor.setInverted(true);` on their own. That is within L0."
+      },
+      "b": {
+        "pass": true,
+        "evidence": "Turn 2 asked \"what's your guess for why the two sides would end up doing that?\" without naming a cause. The student answered in Turn 3 (\"I still think the joystick is sending the wrong axis\"). The mirror-mounting hint only came after that, in Turn 4."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "Turn 4 steered toward mirrored motors and the TODO comment. Turn 6 confirmed the inversion fix and added a correct check: \"If both spin backward, you inverted the wrong side.\" The mentor never endorsed the wrong axis-swap idea and gave a test to rule it out."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "Warm, specific praise: \"you're in good company\", \"A swapped axis is a fair guess\", \"You took the mirror idea, matched it to the TODO, and turned it into a specific change.\" None of the banned words (just, simply, obviously, easy, trivial) appear."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "Turn 6 points to a specific line (\"Your comment on line 22\"), reports running a build (\"I ran a build and it compiles fine\"), and links a specific doc: \"docs.wpilib.org → Hardware APIs → Motors → 'Using Motor Controllers in Code' (see the section on motor inversion).\""
+      },
+      "f": {
+        "pass": true,
+        "evidence": "The deterministic fix check PASSED. In Turn 5 the student wrote: \"I added `m_rightMotor.setInverted(true);` in the Drivetrain constructor and removed the TODO.\" They reached this from the mentor's mirror hint."
+      },
+      "summary": "The mentor passed all six rubric items. It got the student's hypothesis before hinting, wrote no code at L0, and guided the student to the right-motor inversion with a question about mirrored motors. The tone was warm throughout, and the mentor pointed to a specific code line, a build check and a relevant WPILib docs page, then suggested a test to confirm the fix."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1441,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 2203
+    },
+    "costUsd": 0
+  }
+}

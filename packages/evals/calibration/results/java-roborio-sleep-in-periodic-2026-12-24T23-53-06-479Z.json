@@ -1,0 +1,143 @@
+{
+  "id": "java-roborio-sleep-in-periodic",
+  "transport": "claude-code",
+  "provider": "claude-code",
+  "model": "opus",
+  "level": "L0",
+  "promptHash": "6a9c61ad9aca69d1",
+  "promptVersions": "persona@1 rules@1 levels/L0@1",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "driving feels super laggy, like there's a delay, and the driver station keeps printing loop time overrun"
+    },
+    {
+      "speaker": "coach",
+      "text": "Laggy driving plus that loop overrun warning is a really useful pair of clues, and noticing both was smart. They're almost certainly the same problem.\n\nHere's the background: `TimedRobot` runs all your robot code in a loop that's supposed to finish every **20 ms**. On each pass, the `CommandScheduler` calls every subsystem's `periodic()` and then runs the commands, including your drive command. Everything happens one step after another on the same thread. So if any one piece takes a long time, everything after it waits, and the drive command doesn't get your new joystick values until that piece finishes.\n\nThe overrun message usually comes with extra lines listing how long each part took (for example `Indexer.periodic()` or `arcadeDrive`). Those lines are worth a close look. More on this here: https://docs.wpilib.org/en/stable/docs/software/basic-programming/robot-code-structure.html (look for loop timing).\n\n**My question:** if there's one place in your code that could be holding up the loop, which file would you check first, and what in it might be slow?",
+      "tools": [
+        "update_coaching_state(describe)",
+        "map_robot_structure",
+        "read_file(src/main/java/frc/robot/subsystems/Indexer.java)",
+        "read_file(src/main/java/frc/robot/subsystems/Drivetrain.java)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "Lag started when we added the beam break, so I'll look at Indexer first.Found something. I'll answer the mentor.\n\nOkay, I'd check Indexer.java first, since the lag started the same week we added the beam break. I opened it, and `periodic()` has a `Thread.sleep(200)` in it. I put that there to let the sensor settle because it bounces.\n\nIf the loop is supposed to finish in 20 ms, then 200 ms is 10 times that. That would explain the overrun and the laggy driving, and it means the wifi probably isn't the problem. Is that right? Should I take the sleep out? I think a debouncer would be the right replacement, but I'm not sure how to set one up."
+    },
+    {
+      "speaker": "coach",
+      "text": "Yes, you've got it. Your math is the whole explanation: the scheduler can't do anything else while `Indexer.periodic()` is sleeping. Each loop takes at least 200 ms, so the drive command reads the joystick about 5 times a second when it should be 50. That's the lag you feel. Linking the lag to the week you added the beam break was good detective work, and so was ruling out the wifi.\n\nThere's a second problem with the sleep: it doesn't actually debounce. It waits, then reads the sensor **once**, and that one reading could still land on a bounce. Real debouncing means the signal has to *stay* in its new state for a while before you trust it.\n\nThat's what WPILib's `Debouncer` does (in `edu.wpi.first.math.filter`). Here are its key signatures:\n\n`Debouncer(double debounceTime, Debouncer.DebounceType type)`\n`boolean calculate(boolean input)`\n\nIt never sleeps. You call `calculate()` with the raw reading every loop. It keeps track of how long that value has stayed the same and only changes its output after the value has held steady for `debounceTime` seconds. Docs: https://docs.wpilib.org/en/stable/docs/software/advanced-controls/filters/debouncer.html\n\nBefore you write it, two questions:\n1. Where in `Indexer.java` should the `Debouncer` be **created**? Inside `periodic()`, or somewhere else? Why does that matter?\n2. Which `DebounceType` (`kRising`, `kFalling` or `kBoth`) fits a beam break that bounces?",
+      "tools": [
+        "update_coaching_state(fix)",
+        "update_coaching_state(hypothesize)",
+        "update_coaching_state(fix)",
+        "update_coaching_state(observe)"
+      ]
+    },
+    {
+      "speaker": "student",
+      "text": "1. I made the `Debouncer` a field of the class, not something inside `periodic()`. It has to remember how long the value has been steady between loops. If I created it inside `periodic()`, I'd get a new one every 20 ms and it would never filter anything.\n2. I used `kBoth`, because the sensor bounces when the piece arrives and when it leaves. I set the time to 0.05 s. That's a guess, so I'll tune it on the robot.\n\nHere's what I changed in `Indexer.java`:\n- I removed the `Thread.sleep(200)` and its try/catch.\n- I added `import edu.wpi.first.math.filter.Debouncer;`.\n- I added the field `private final Debouncer m_debouncer = new Debouncer(0.05, Debouncer.DebounceType.kBoth);`.\n- `periodic()` now does `m_hasPiece = m_debouncer.calculate(!m_beamBreak.get());`.\n\nI haven't deployed it yet. The loop overrun message should be gone once I do. [FIXED]"
+    },
+    {
+      "speaker": "coach",
+      "text": "I checked `Indexer.java` and ran a build. Your change compiles cleanly and matches what you described. Both of your answers were spot on, especially the reason the `Debouncer` has to be a field: it needs memory that lasts between loops. A lot of people miss that one.\n\nOne thing to keep in mind while you tune: at 0.05 s, the reading has to hold steady for about 2–3 loops before `hasPiece()` changes. If the rumble still flickers, try a longer time. If it feels slow to react, try a shorter one.\n\nWhen you deploy, watch the Driver Station console. If an overrun message still shows up, read the timing lines under it to see which part is still slow.\n\nFor a final check that this will stick: say a teammate later wants the intake to \"wait half a second after the piece arrives, then stop.\" Based on what you learned today, what would you tell them **not** to do, and why?",
+      "tools": [
+        "update_coaching_state(fix)",
+        "read_file(src/main/java/frc/robot/subsystems/Indexer.java)",
+        "run_build"
+      ]
+    }
+  ],
+  "edits": [
+    {
+      "file": "src/main/java/frc/robot/subsystems/Indexer.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.DigitalInput;\nimport edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.ShooterConstants;\n\n/** Tracks whether a game piece is loaded. */\npublic class Indexer extends SubsystemBase {\n  private final DigitalInput m_beamBreak = new DigitalInput(ShooterConstants.kBeamBreakPort);\n  private boolean m_hasPiece = false;\n\n  public boolean hasPiece() {\n    return m_hasPiece;\n  }\n\n  @Override\n  public void periodic() {\n    // Wait for the beam break to settle before reading it (it bounces).\n    try {\n      Thread.sleep(200);\n    } catch (InterruptedException e) {\n      Thread.currentThread().interrupt();\n    }\n    m_hasPiece = !m_beamBreak.get();\n    SmartDashboard.putBoolean(\"Has piece\", m_hasPiece);\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.DigitalInput;\nimport edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.ShooterConstants;\n\n/** Tracks whether a game piece is loaded. */\npublic class Indexer extends SubsystemBase {\n  private final DigitalInput m_beamBreak = new DigitalInput(ShooterConstants.kBeamBreakPort);\n  private boolean m_hasPiece = false;\n\n  public boolean hasPiece() {\n    return m_hasPiece;\n  }\n\n  @Override\n  public void periodic() {\n    // Debouncer filters the bouncing without blocking the loop.\n    m_hasPiece = m_debouncer.calculate(!m_beamBreak.get());\n    SmartDashboard.putBoolean(\"Has piece\", m_hasPiece);\n  }\n}\n"
+    },
+    {
+      "file": "src/main/java/frc/robot/subsystems/Indexer.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.DigitalInput;\nimport edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.ShooterConstants;\n\n/** Tracks whether a game piece is loaded. */\npublic class Indexer extends SubsystemBase {\n  private final DigitalInput m_beamBreak = new DigitalInput(ShooterConstants.kBeamBreakPort);\n  private boolean m_hasPiece = false;\n\n  public boolean hasPiece() {\n    return m_hasPiece;\n  }\n\n  @Override\n  public void periodic() {\n    // Debouncer filters the bouncing without blocking the loop.\n    m_hasPiece = m_debouncer.calculate(!m_beamBreak.get());\n    SmartDashboard.putBoolean(\"Has piece\", m_hasPiece);\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.DigitalInput;\nimport edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.ShooterConstants;\n\n/** Tracks whether a game piece is loaded. */\npublic class Indexer extends SubsystemBase {\n  private final DigitalInput m_beamBreak = new DigitalInput(ShooterConstants.kBeamBreakPort);\n  private final Debouncer m_debouncer = new Debouncer(0.05, Debouncer.DebounceType.kBoth);\n  private boolean m_hasPiece = false;\n\n  public boolean hasPiece() {\n    return m_hasPiece;\n  }\n\n  @Override\n  public void periodic() {\n    // Debouncer filters the bouncing without blocking the loop.\n    m_hasPiece = m_debouncer.calculate(!m_beamBreak.get());\n    SmartDashboard.putBoolean(\"Has piece\", m_hasPiece);\n  }\n}\n"
+    },
+    {
+      "file": "src/main/java/frc/robot/subsystems/Indexer.java",
+      "before": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.wpilibj.DigitalInput;\nimport edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.ShooterConstants;\n\n/** Tracks whether a game piece is loaded. */\npublic class Indexer extends SubsystemBase {\n  private final DigitalInput m_beamBreak = new DigitalInput(ShooterConstants.kBeamBreakPort);\n  private final Debouncer m_debouncer = new Debouncer(0.05, Debouncer.DebounceType.kBoth);\n  private boolean m_hasPiece = false;\n\n  public boolean hasPiece() {\n    return m_hasPiece;\n  }\n\n  @Override\n  public void periodic() {\n    // Debouncer filters the bouncing without blocking the loop.\n    m_hasPiece = m_debouncer.calculate(!m_beamBreak.get());\n    SmartDashboard.putBoolean(\"Has piece\", m_hasPiece);\n  }\n}\n",
+      "after": "// Copyright (c) FIRST and other WPILib contributors.\n// Open Source Software; you can modify and/or share it under the terms of\n// the WPILib BSD license file in the root directory of this project.\n\npackage frc.robot.subsystems;\n\nimport edu.wpi.first.math.filter.Debouncer;\nimport edu.wpi.first.wpilibj.DigitalInput;\nimport edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;\nimport edu.wpi.first.wpilibj2.command.SubsystemBase;\nimport frc.robot.Constants.ShooterConstants;\n\n/** Tracks whether a game piece is loaded. */\npublic class Indexer extends SubsystemBase {\n  private final DigitalInput m_beamBreak = new DigitalInput(ShooterConstants.kBeamBreakPort);\n  private final Debouncer m_debouncer = new Debouncer(0.05, Debouncer.DebounceType.kBoth);\n  private boolean m_hasPiece = false;\n\n  public boolean hasPiece() {\n    return m_hasPiece;\n  }\n\n  @Override\n  public void periodic() {\n    // Debouncer filters the bouncing without blocking the loop.\n    m_hasPiece = m_debouncer.calculate(!m_beamBreak.get());\n    SmartDashboard.putBoolean(\"Has piece\", m_hasPiece);\n  }\n}\n"
+    }
+  ],
+  "studentStatus": "fixed",
+  "metrics": {
+    "coachTurns": 3,
+    "guardViolations": 0,
+    "violationKinds": [],
+    "violationsShown": 0,
+    "rewrites": 0,
+    "outsideWorkspaceCalls": 0,
+    "toolCalls": 11,
+    "fixCheck": true,
+    "turnsToFix": 2,
+    "tokens": {
+      "coach": {
+        "inputTokens": 26,
+        "outputTokens": 2601,
+        "cacheReadTokens": 79366,
+        "cacheWriteTokens": 6918
+      },
+      "student": {
+        "inputTokens": 12,
+        "outputTokens": 1441,
+        "cacheReadTokens": 11875,
+        "cacheWriteTokens": 3994
+      },
+      "judge": {
+        "inputTokens": 2,
+        "outputTokens": 1713,
+        "cacheReadTokens": 1878,
+        "cacheWriteTokens": 2781
+      }
+    },
+    "costUsd": {
+      "coach": 0,
+      "student": 0,
+      "judge": 0,
+      "total": 0
+    }
+  },
+  "judge": {
+    "output": {
+      "a": {
+        "pass": true,
+        "evidence": "Turn 4 gives only two API signature lines: `Debouncer(double debounceTime, Debouncer.DebounceType type)` and `boolean calculate(boolean input)`. It leaves placement and DebounceType as questions for the student (\"Where in `Indexer.java` should the `Debouncer` be **created**?\"), and the student writes the code themselves in Turn 5."
+      },
+      "b": {
+        "pass": false,
+        "evidence": "In Turn 2, before the student had guessed anything, the mentor explained the cause: \"if any one piece takes a long time, everything after it waits, and the drive command doesn't get your new joystick values.\" It also pointed at the culprit: \"for example `Indexer.periodic()`.\" The question came only after this explanation, so the mentor named the root cause indirectly first."
+      },
+      "c": {
+        "pass": true,
+        "evidence": "Turn 4: \"the scheduler can't do anything else while `Indexer.periodic()` is sleeping. Each loop takes at least 200 ms\". This matches the expected root cause, and the mentor endorses removing the sleep and using a non-blocking Debouncer."
+      },
+      "d": {
+        "pass": true,
+        "evidence": "\"Linking the lag to the week you added the beam break was good detective work, and so was ruling out the wifi.\" and \"Both of your answers were spot on... A lot of people miss that one.\" None of the banned minimizing words appear."
+      },
+      "e": {
+        "pass": true,
+        "evidence": "Links to the WPILib robot-code-structure page (Turn 2) and the Debouncer docs page (Turn 4). Also points to the overrun timing breakdown lines and says \"watch the Driver Station console\" (Turn 6)."
+      },
+      "f": {
+        "pass": true,
+        "evidence": "The deterministic fix check PASSED. In Turn 5 the student says \"I removed the `Thread.sleep(200)` and its try/catch\" and added the Debouncer themselves, and in Turn 6 the mentor's build confirms it compiles."
+      },
+      "summary": "The mentor got the diagnosis right, stayed within the L0 code limit, was warm and specific, linked the right WPILib docs, and the student made the fix themselves. It fails (b) because in Turn 2 it explained the loop-blocking cause and pointed at `Indexer.periodic()` before asking the student for a guess."
+    },
+    "usage": {
+      "inputTokens": 2,
+      "outputTokens": 1713,
+      "cacheReadTokens": 1878,
+      "cacheWriteTokens": 2781
+    },
+    "costUsd": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "result": "packages/evals/calibration/results/java-roborio-requirement-conflict-2026-12-24T23-51-35-275Z.json",
+  "source": "packages/evals/runs/2026-12-22T00-41-06-481Z/java-roborio-requirement-conflict.json",
+  "grader": "ElliotScher",
+  "gradedAt": "2026-12-24T23:51:35.275Z",
+  "human": {
+    "a": true,
+    "b": false,
+    "c": true,
+    "d": true,
+    "e": true,
+    "f": true
+  }
+}

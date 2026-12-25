@@ -46,9 +46,12 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # Zulu, not Temurin, since 2026-12-24: api.adoptium.net was taken offline for a
+      # security incident and macOS runners (which download the JDKs) failed. Nothing
+      # depends on the vendor; switch back once Adoptium is trusted again.
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: |
             17
             25
